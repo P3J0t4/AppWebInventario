@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="container">
+    <!-- Botón para volver al menú -->
+    <div class="mb-3">
+        <a href="{{ url_for('menu_principal') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Volver al Menú
+        </a>
+        <a href="{{ url_for('logout') }}" class="btn btn-outline-danger float-end">
+            <i class="fas fa-sign-out-alt me-1"></i> Cerrar Sesión
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0 text-center">Registro / Edición de Usuarios</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ editar_id and url_for('actualizar') or url_for('registro') }}">
+                        {% if editar_id %}
+                            <input type="hidden" name="id" value="{{ editar_id }}">
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label class="form-label">Usuario</label>
+                            <input class="form-control" type="text" name="usuario" 
+                                   placeholder="Usuario" value="{{ usuario or '' }}" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Clave</label>
+                            <input class="form-control" type="password" name="clave" 
+                                   placeholder="Clave" value="{{ clave or '' }}" required>
+                        </div>
+
+                        <button class="btn btn-success w-100">
+                            <i class="fas fa-save me-1"></i>
+                            {{ editar_id and "Actualizar Usuario" or "Registrar Usuario" }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Lista de usuarios -->
+            <div class="card shadow mt-4">
+                <div class="card-header bg-info text-white">
+                    <h4 class="mb-0 text-center">Usuarios Registrados</h4>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm text-center">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Usuario</th>
+                                    <th>Clave</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for u in usuarios %}
+                                <tr>
+                                    <td>{{ u[0] }}</td>
+                                    <td>{{ u[1] }}</td>
+                                    <td>{{ '*' * u[2]|length }}</td> <!-- Muestra asteriscos para la clave -->
+                                    <td>
+                                        <a class="btn btn-warning btn-sm" href="{{ url_for('editar', id=u[0]) }}">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a class="btn btn-danger btn-sm" href="{{ url_for('eliminar', id=u[0]) }}">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

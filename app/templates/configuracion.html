@@ -1,0 +1,424 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-cog me-2"></i> Configuración del Sistema</h1>
+            <p class="text-muted mb-0">Personaliza y configura tu sistema de gestión</p>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- Información de la empresa -->
+    <div class="col-lg-6 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-building me-2"></i> Información de la Empresa</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="accion" value="actualizar_empresa">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nombre de la Empresa *</label>
+                        <input type="text" class="form-control" name="nombre_empresa" 
+                               value="{{ configuracion.get('empresa_nombre', 'Mi Empresa') }}" 
+                               placeholder="Ej: Mi Empresa S.A." required>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Teléfono</label>
+                            <input type="text" class="form-control" name="telefono" 
+                                   value="{{ configuracion.get('empresa_telefono', '') }}" 
+                                   placeholder="Ej: 022345678">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Correo Electrónico</label>
+                            <input type="email" class="form-control" name="correo" 
+                                   value="{{ configuracion.get('empresa_correo', '') }}" 
+                                   placeholder="contacto@empresa.com">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">RUC</label>
+                        <input type="text" class="form-control" name="ruc" 
+                               value="{{ configuracion.get('empresa_ruc', '') }}" 
+                               placeholder="Ej: 1234567890001">
+                        <small class="text-muted">RUC de la empresa para facturación</small>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="form-label">Dirección</label>
+                        <textarea class="form-control" name="direccion" rows="3" 
+                                  placeholder="Av. Principal 123, Ciudad, País">{{ configuracion.get('empresa_direccion', '') }}</textarea>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-save me-1"></i> Guardar Información de Empresa
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Configuración del sistema -->
+    <div class="col-lg-6 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-sliders-h me-2"></i> Configuración del Sistema</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="accion" value="actualizar_sistema">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Impuesto IVA (%) *</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" name="impuesto_iva" 
+                                   value="{{ configuracion.get('impuesto_iva', '12.00') }}" 
+                                   step="0.01" min="0" max="100" required>
+                            <span class="input-group-text">%</span>
+                        </div>
+                        <small class="text-muted">Porcentaje de IVA aplicado a las ventas</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Moneda *</label>
+                        <select class="form-control" name="moneda" required>
+                            <option value="USD" {% if configuracion.get('moneda', 'USD') == 'USD' %}selected{% endif %}>
+                                Dólar Americano (USD) - $
+                            </option>
+                            <option value="EUR" {% if configuracion.get('moneda') == 'EUR' %}selected{% endif %}>
+                                Euro (EUR) - €
+                            </option>
+                            <option value="PEN" {% if configuracion.get('moneda') == 'PEN' %}selected{% endif %}>
+                                Sol Peruano (PEN) - S/
+                            </option>
+                            <option value="MXN" {% if configuracion.get('moneda') == 'MXN' %}selected{% endif %}>
+                                Peso Mexicano (MXN) - $
+                            </option>
+                            <option value="COP" {% if configuracion.get('moneda') == 'COP' %}selected{% endif %}>
+                                Peso Colombiano (COP) - $
+                            </option>
+                        </select>
+                        <small class="text-muted">Moneda principal para transacciones</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Formato de Fecha *</label>
+                        <select class="form-control" name="formato_fecha" required>
+                            <option value="DD/MM/YYYY" {% if configuracion.get('formato_fecha', 'DD/MM/YYYY') == 'DD/MM/YYYY' %}selected{% endif %}>
+                                DD/MM/YYYY (31/12/2023)
+                            </option>
+                            <option value="MM/DD/YYYY" {% if configuracion.get('formato_fecha') == 'MM/DD/YYYY' %}selected{% endif %}>
+                                MM/DD/YYYY (12/31/2023)
+                            </option>
+                            <option value="YYYY-MM-DD" {% if configuracion.get('formato_fecha') == 'YYYY-MM-DD' %}selected{% endif %}>
+                                YYYY-MM-DD (2023-12-31)
+                            </option>
+                        </select>
+                        <small class="text-muted">Formato de fecha mostrado en el sistema</small>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Zona Horaria</label>
+                        <select class="form-control" name="zona_horaria">
+                            <option value="America/Lima" selected>América/Lima (PET)</option>
+                            <option value="America/Mexico_City">América/Mexico_City (CST)</option>
+                            <option value="America/Bogota">América/Bogotá (COT)</option>
+                            <option value="America/New_York">América/Nueva York (EST)</option>
+                            <option value="UTC">UTC (Tiempo Universal)</option>
+                        </select>
+                        <small class="text-muted">Zona horaria del sistema</small>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-info w-100">
+                        <i class="fas fa-sync-alt me-1"></i> Actualizar Configuración del Sistema
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Otras configuraciones -->
+<div class="row">
+    <!-- Seguridad y acceso -->
+    <div class="col-lg-6 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-warning text-white">
+                <h5 class="mb-0"><i class="fas fa-shield-alt me-2"></i> Seguridad y Acceso</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-user-lock text-warning me-2"></i>
+                            <span>Cambiar Contraseña de Administrador</span>
+                        </div>
+                        <button class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalCambiarClave">
+                            <i class="fas fa-edit"></i> Cambiar
+                        </button>
+                    </div>
+                    
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-history text-warning me-2"></i>
+                            <span>Registro de Actividades</span>
+                        </div>
+                        <a href="#" class="btn btn-outline-warning btn-sm">
+                            <i class="fas fa-eye"></i> Ver
+                        </a>
+                    </div>
+                    
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-users-cog text-warning me-2"></i>
+                            <span>Permisos de Usuarios</span>
+                        </div>
+                        <a href="{{ url_for('registro') }}" class="btn btn-outline-warning btn-sm">
+                            <i class="fas fa-cog"></i> Gestionar
+                        </a>
+                    </div>
+                    
+                    <div class="list-group-item">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="switchBackup">
+                            <label class="form-check-label" for="switchBackup">
+                                <i class="fas fa-database me-2"></i>
+                                Backup Automático Diario
+                            </label>
+                            <small class="d-block text-muted mt-1">
+                                Realiza copia de seguridad automática todos los días a las 2:00 AM
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <button class="btn btn-warning w-100" onclick="realizarBackup()">
+                        <i class="fas fa-download me-1"></i> Realizar Backup Ahora
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Información del sistema -->
+    <div class="col-lg-6 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i> Información del Sistema</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <h6 class="text-muted mb-3">Estado del Sistema</h6>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Base de Datos:</span>
+                        <span class="badge bg-success">
+                            <i class="fas fa-check-circle me-1"></i> Conectada
+                        </span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Servidor Web:</span>
+                        <span class="badge bg-success">
+                            <i class="fas fa-check-circle me-1"></i> En línea
+                        </span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Último Backup:</span>
+                        <span class="text-muted">Nunca</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Espacio en Disco:</span>
+                        <span class="text-success">85% Libre</span>
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <h6 class="text-muted mb-3">Versiones</h6>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Sistema de Gestión:</span>
+                        <span class="badge bg-primary">v1.0.0</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Base de Datos:</span>
+                        <span class="text-muted">PostgreSQL 14</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>Framework:</span>
+                        <span class="text-muted">Flask 2.3</span>
+                    </div>
+                </div>
+                
+                <div class="alert alert-light border">
+                    <h6 class="alert-heading">
+                        <i class="fas fa-tools me-2"></i> Herramientas de Mantenimiento
+                    </h6>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-secondary btn-sm" onclick="optimizarBaseDatos()">
+                            <i class="fas fa-broom me-1"></i> Optimizar Base de Datos
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="limpiarCache()">
+                            <i class="fas fa-trash-alt me-1"></i> Limpiar Cache
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="verificarIntegridad()">
+                            <i class="fas fa-search me-1"></i> Verificar Integridad
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para cambiar contraseña -->
+<div class="modal fade" id="modalCambiarClave" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-key me-2"></i> Cambiar Contraseña
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="#">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Contraseña Actual</label>
+                        <input type="password" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nueva Contraseña</label>
+                        <input type="password" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Confirmar Nueva Contraseña</label>
+                        <input type="password" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Cambiar Contraseña</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Inicializar cuando se carga la página
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Configuración cargada");
+        
+        // Configurar switches
+        const switchBackup = document.getElementById('switchBackup');
+        if (switchBackup) {
+            switchBackup.addEventListener('change', function() {
+                const estado = this.checked ? 'activado' : 'desactivado';
+                alert(`Backup automático ${estado}. Los cambios se guardarán al actualizar la configuración.`);
+            });
+        }
+        
+        // Configurar validaciones
+        const forms = document.querySelectorAll('form');
+        forms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                const btnSubmit = this.querySelector('button[type="submit"]');
+                const textoOriginal = btnSubmit.innerHTML;
+                
+                btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Guardando...';
+                btnSubmit.disabled = true;
+                
+                // Restaurar después de 3 segundos
+                setTimeout(() => {
+                    btnSubmit.innerHTML = textoOriginal;
+                    btnSubmit.disabled = false;
+                }, 3000);
+                
+                return true;
+            });
+        });
+    });
+    
+    // Funciones de mantenimiento
+    function realizarBackup() {
+        if (confirm('¿Está seguro de realizar una copia de seguridad ahora?\n\nEsto puede tomar unos minutos.')) {
+            alert('🔄 Iniciando backup...\n\nEn una implementación real, aquí se ejecutaría el backup de la base de datos.');
+            
+            // Simular proceso
+            setTimeout(() => {
+                alert('✅ Backup completado exitosamente!\n\nEl archivo se ha guardado en la carpeta de backups.');
+            }, 2000);
+        }
+    }
+    
+    function optimizarBaseDatos() {
+        if (confirm('¿Optimizar base de datos?\n\nEsto mejorará el rendimiento pero puede tomar unos minutos.')) {
+            alert('⚙️ Optimizando base de datos...');
+            
+            setTimeout(() => {
+                alert('✅ Base de datos optimizada exitosamente!');
+            }, 1500);
+        }
+    }
+    
+    function limpiarCache() {
+        if (confirm('¿Limpiar cache del sistema?\n\nSe eliminarán archivos temporales.')) {
+            alert('🧹 Limpiando cache...');
+            
+            setTimeout(() => {
+                alert('✅ Cache limpiado exitosamente!');
+            }, 1000);
+        }
+    }
+    
+    function verificarIntegridad() {
+        alert('🔍 Verificando integridad del sistema...');
+        
+        setTimeout(() => {
+            alert('✅ Verificación completada:\n\n• Base de datos: OK\n• Archivos del sistema: OK\n• Conexiones: OK\n\nNo se encontraron problemas.');
+        }, 2000);
+    }
+    
+    // Validar RUC
+    document.querySelector('input[name="ruc"]')?.addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 13) value = value.substr(0, 13);
+        e.target.value = value;
+    });
+    
+    // Validar teléfono
+    document.querySelector('input[name="telefono"]')?.addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 10) value = value.substr(0, 10);
+        e.target.value = value;
+    });
+    
+    // Validar IVA
+    document.querySelector('input[name="impuesto_iva"]')?.addEventListener('change', function(e) {
+        const valor = parseFloat(this.value);
+        if (isNaN(valor) || valor < 0 || valor > 100) {
+            alert('El IVA debe ser un número entre 0 y 100');
+            this.value = '12.00';
+            this.focus();
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,325 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Header del contenido -->
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-truck me-2"></i> Gestión de Proveedores</h1>
+            <p class="text-muted mb-0">Administra los proveedores del sistema</p>
+        </div>
+        <div>
+            <button class="btn btn-primary" onclick="abrirModalNuevo()">
+                <i class="fas fa-plus me-1"></i> Nuevo Proveedor
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- Estadísticas -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Total Proveedores</h6>
+                <h2 class="mb-0 text-primary">{{ total_proveedores }}</h2>
+                <small class="text-muted">Registrados en el sistema</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para agregar/editar proveedor -->
+<div class="modal fade" id="proveedorModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalTitulo">
+                    <i class="fas fa-truck me-1"></i> Nuevo Proveedor
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="proveedorForm">
+                <input type="hidden" name="proveedor_id" id="proveedorId" value="">
+                
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Empresa *</label>
+                            <input type="text" class="form-control" name="nombre_empresa" id="nombreEmpresa" 
+                                   placeholder="Ej: Distribuidora ABC" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Contacto</label>
+                            <input type="text" class="form-control" name="contacto" id="contacto" 
+                                   placeholder="Ej: Carlos López">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Teléfono</label>
+                            <input type="text" class="form-control" name="telefono" id="telefono" 
+                                   placeholder="Ej: 022345678">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Correo Electrónico</label>
+                            <input type="email" class="form-control" name="correo" id="correo" 
+                                   placeholder="ejemplo@email.com">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Dirección</label>
+                        <textarea class="form-control" name="direccion" id="direccion" rows="3" 
+                                  placeholder="Av. Comercial 456, Ciudad..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">RUC *</label>
+                        <input type="text" class="form-control" name="ruc" id="ruc" 
+                               placeholder="Ej: 1234567890001" required>
+                        <small class="text-muted">Número de RUC único del proveedor (solo números)</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmit">
+                        <i class="fas fa-plus me-1"></i> Agregar Proveedor
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de proveedores -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-list me-2 text-primary"></i>
+                Lista de Proveedores
+            </h5>
+            <span class="badge bg-primary fs-6">{{ total_proveedores }} proveedor(es)</span>
+        </div>
+        
+        {% if proveedores %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Empresa</th>
+                        <th>Contacto</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>RUC</th>
+                        <th>Fecha Registro</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for proveedor in proveedores %}
+                    <tr>
+                        <td class="fw-bold">#{{ proveedor[0] }}</td>
+                        <td><strong>{{ proveedor[1] }}</strong></td>
+                        <td>{{ proveedor[2] or '-' }}</td>
+                        <td>
+                            {% if proveedor[3] %}
+                            <a href="tel:{{ proveedor[3] }}" class="text-decoration-none">
+                                <i class="fas fa-phone me-1"></i>{{ proveedor[3] }}
+                            </a>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if proveedor[4] %}
+                            <a href="mailto:{{ proveedor[4] }}" class="text-decoration-none">
+                                <i class="fas fa-envelope me-1"></i>{{ proveedor[4] }}
+                            </a>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>
+                            <code class="bg-light p-1 rounded">{{ proveedor[6] }}</code>
+                        </td>
+                        <td>{{ proveedor[7] }}</td>
+                        <td class="text-center">
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-warning btn-sm" 
+                                        onclick="editarProveedor({{ proveedor[0] }}, '{{ proveedor[1] }}', '{{ proveedor[2] or '' }}', '{{ proveedor[3] or '' }}', '{{ proveedor[4] or '' }}', `{{ proveedor[5] or '' }}`, '{{ proveedor[6] }}')"
+                                        title="Editar">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <a href="{{ url_for('proveedores', accion='eliminar', id=proveedor[0]) }}" 
+                                   class="btn btn-danger btn-sm"
+                                   onclick="return confirm('¿Está seguro de eliminar al proveedor {{ proveedor[1] }}?')"
+                                   title="Eliminar">
+                                    <i class="fas fa-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="fas fa-truck fa-4x text-muted"></i>
+            </div>
+            <h4 class="text-muted mb-3">No hay proveedores registrados</h4>
+            <p class="text-muted mb-4">Comienza agregando tu primer proveedor al sistema</p>
+            <button class="btn btn-primary" onclick="abrirModalNuevo()">
+                <i class="fas fa-plus me-1"></i> Agregar Primer Proveedor
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Variables globales
+    let modalProveedor = null;
+    
+    // Inicializar modal cuando el DOM esté listo
+    document.addEventListener('DOMContentLoaded', function() {
+        modalProveedor = new bootstrap.Modal(document.getElementById('proveedorModal'));
+        
+        // Si hay un proveedor para editar
+        {% if proveedor_editar and es_edicion %}
+        cargarDatosEdicion(
+            {{ proveedor_editar[0] }},
+            `{{ proveedor_editar[1] }}`,
+            `{{ proveedor_editar[2] or '' }}`,
+            `{{ proveedor_editar[3] or '' }}`,
+            `{{ proveedor_editar[4] or '' }}`,
+            `{{ proveedor_editar[5] or '' }}`,
+            `{{ proveedor_editar[6] }}`
+        );
+        {% endif %}
+    });
+    
+    // Función para abrir modal en modo nuevo
+    function abrirModalNuevo() {
+        resetearFormulario();
+        document.getElementById('modalTitulo').innerHTML = '<i class="fas fa-truck me-1"></i> Nuevo Proveedor';
+        document.getElementById('btnSubmit').innerHTML = '<i class="fas fa-plus me-1"></i> Agregar Proveedor';
+        modalProveedor.show();
+    }
+    
+    // Función para editar proveedor
+    function editarProveedor(id, empresa, contacto, telefono, correo, direccion, ruc) {
+        cargarDatosEdicion(id, empresa, contacto, telefono, correo, direccion, ruc);
+    }
+    
+    // Función para cargar datos en el formulario de edición
+    function cargarDatosEdicion(id, empresa, contacto, telefono, correo, direccion, ruc) {
+        // Limpiar formulario primero
+        resetearFormulario();
+        
+        // Cargar datos (escapar comillas simples)
+        empresa = empresa.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        contacto = contacto.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        direccion = direccion.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        
+        document.getElementById('proveedorId').value = id;
+        document.getElementById('nombreEmpresa').value = empresa;
+        document.getElementById('contacto').value = contacto;
+        document.getElementById('telefono').value = telefono;
+        document.getElementById('correo').value = correo;
+        document.getElementById('direccion').value = direccion;
+        document.getElementById('ruc').value = ruc;
+        
+        // Cambiar título y botón
+        document.getElementById('modalTitulo').innerHTML = '<i class="fas fa-edit me-1"></i> Editar Proveedor';
+        document.getElementById('btnSubmit').innerHTML = '<i class="fas fa-save me-1"></i> Guardar Cambios';
+        
+        // Mostrar modal
+        modalProveedor.show();
+    }
+    
+    // Función para resetear el formulario
+    function resetearFormulario() {
+        document.getElementById('proveedorForm').reset();
+        document.getElementById('proveedorId').value = '';
+    }
+    
+    // Auto-focus en el campo de empresa al abrir el modal
+    document.getElementById('proveedorModal').addEventListener('shown.bs.modal', function () {
+        document.getElementById('nombreEmpresa').focus();
+    });
+    
+    // Cuando se cierra el modal, resetear si no es edición
+    document.getElementById('proveedorModal').addEventListener('hidden.bs.modal', function () {
+        {% if not es_edicion %}
+        resetearFormulario();
+        {% endif %}
+    });
+    
+    // Validar formulario antes de enviar
+    document.getElementById('proveedorForm').addEventListener('submit', function(e) {
+        const empresa = this.querySelector('[name="nombre_empresa"]').value.trim();
+        const ruc = this.querySelector('[name="ruc"]').value.trim();
+        
+        if (!empresa) {
+            e.preventDefault();
+            alert('El campo Empresa es obligatorio');
+            this.querySelector('[name="nombre_empresa"]').focus();
+            return false;
+        }
+        
+        if (!ruc) {
+            e.preventDefault();
+            alert('El campo RUC es obligatorio');
+            this.querySelector('[name="ruc"]').focus();
+            return false;
+        }
+        
+        // Validar formato de RUC (solo números, 13 dígitos)
+        if (!/^\d+$/.test(ruc)) {
+            alert('El RUC debe contener solo números');
+            e.preventDefault();
+            return false;
+        }
+        
+        if (ruc.length !== 13) {
+            if (!confirm('El RUC debe tener 13 dígitos. ¿Desea continuar?')) {
+                e.preventDefault();
+                return false;
+            }
+        }
+        
+        return true;
+    });
+    
+    // Formatear número de teléfono mientras se escribe
+    document.getElementById('telefono').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 10) value = value.substr(0, 10);
+        e.target.value = value;
+    });
+    
+    // Formatear RUC mientras se escribe (solo números, máximo 13)
+    document.getElementById('ruc').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 13) value = value.substr(0, 13);
+        e.target.value = value;
+    });
+</script>
+{% endblock %}

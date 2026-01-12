@@ -1,0 +1,313 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Header del contenido -->
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-users me-2"></i> Gestión de Clientes</h1>
+            <p class="text-muted mb-0">Administra los clientes del sistema</p>
+        </div>
+        <div>
+            <button class="btn btn-primary" onclick="abrirModalNuevo()">
+                <i class="fas fa-plus me-1"></i> Nuevo Cliente
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- Estadísticas -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Total Clientes</h6>
+                <h2 class="mb-0 text-primary">{{ total_clientes }}</h2>
+                <small class="text-muted">Registrados en el sistema</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para agregar/editar cliente -->
+<div class="modal fade" id="clienteModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalTitulo">
+                    <i class="fas fa-user-plus me-1"></i> Nuevo Cliente
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="clienteForm">
+                <input type="hidden" name="cliente_id" id="clienteId" value="">
+                
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nombre *</label>
+                            <input type="text" class="form-control" name="nombre" id="nombre" 
+                                   placeholder="Ej: Juan" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Apellido</label>
+                            <input type="text" class="form-control" name="apellido" id="apellido" 
+                                   placeholder="Ej: Pérez">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Cédula/RUC *</label>
+                            <input type="text" class="form-control" name="cedula_ruc" id="cedulaRuc" 
+                                   placeholder="Ej: 1234567890" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Teléfono</label>
+                            <input type="text" class="form-control" name="telefono" id="telefono" 
+                                   placeholder="Ej: 0991234567">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Correo Electrónico</label>
+                        <input type="email" class="form-control" name="correo" id="correo" 
+                               placeholder="ejemplo@email.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Dirección</label>
+                        <textarea class="form-control" name="direccion" id="direccion" rows="3" 
+                                  placeholder="Calle, número, ciudad..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmit">
+                        <i class="fas fa-plus me-1"></i> Agregar Cliente
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de clientes -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-list me-2 text-primary"></i>
+                Lista de Clientes
+            </h5>
+            <span class="badge bg-primary fs-6">{{ total_clientes }} cliente(s)</span>
+        </div>
+        
+        {% if clientes %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Apellido</th>
+                        <th>Cédula/RUC</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>Fecha Registro</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cliente in clientes %}
+                    <tr>
+                        <td class="fw-bold">#{{ cliente[0] }}</td>
+                        <td>{{ cliente[1] }}</td>
+                        <td>{{ cliente[2] or '-' }}</td>
+                        <td>
+                            <span class="badge bg-info">{{ cliente[3] }}</span>
+                        </td>
+                        <td>
+                            {% if cliente[4] %}
+                            <a href="tel:{{ cliente[4] }}" class="text-decoration-none">
+                                <i class="fas fa-phone me-1"></i>{{ cliente[4] }}
+                            </a>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if cliente[5] %}
+                            <a href="mailto:{{ cliente[5] }}" class="text-decoration-none">
+                                <i class="fas fa-envelope me-1"></i>{{ cliente[5] }}
+                            </a>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>{{ cliente[7] }}</td>
+                        <td class="text-center">
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-warning btn-sm" 
+                                        onclick="editarCliente({{ cliente[0] }}, '{{ cliente[1] }}', '{{ cliente[2] or '' }}', '{{ cliente[3] }}', '{{ cliente[4] or '' }}', '{{ cliente[5] or '' }}', `{{ cliente[6] or '' }}`)"
+                                        title="Editar">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <a href="{{ url_for('clientes', accion='eliminar', id=cliente[0]) }}" 
+                                   class="btn btn-danger btn-sm"
+                                   onclick="return confirm('¿Está seguro de eliminar al cliente {{ cliente[1] }} {{ cliente[2] or '' }}?')"
+                                   title="Eliminar">
+                                    <i class="fas fa-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="fas fa-users fa-4x text-muted"></i>
+            </div>
+            <h4 class="text-muted mb-3">No hay clientes registrados</h4>
+            <p class="text-muted mb-4">Comienza agregando tu primer cliente al sistema</p>
+            <button class="btn btn-primary" onclick="abrirModalNuevo()">
+                <i class="fas fa-plus me-1"></i> Agregar Primer Cliente
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Variables globales
+    let modalCliente = null;
+    
+    // Inicializar modal cuando el DOM esté listo
+    document.addEventListener('DOMContentLoaded', function() {
+        modalCliente = new bootstrap.Modal(document.getElementById('clienteModal'));
+        
+        // Si hay un cliente para editar (cuando se recarga la página después de hacer clic en editar)
+        {% if cliente_editar and es_edicion %}
+        cargarDatosEdicion(
+            {{ cliente_editar[0] }},
+            `{{ cliente_editar[1] }}`,
+            `{{ cliente_editar[2] or '' }}`,
+            `{{ cliente_editar[3] }}`,
+            `{{ cliente_editar[4] or '' }}`,
+            `{{ cliente_editar[5] or '' }}`,
+            `{{ cliente_editar[6] or '' }}`
+        );
+        {% endif %}
+    });
+    
+    // Función para abrir modal en modo nuevo
+    function abrirModalNuevo() {
+        resetearFormulario();
+        document.getElementById('modalTitulo').innerHTML = '<i class="fas fa-user-plus me-1"></i> Nuevo Cliente';
+        document.getElementById('btnSubmit').innerHTML = '<i class="fas fa-plus me-1"></i> Agregar Cliente';
+        modalCliente.show();
+    }
+    
+    // Función para editar cliente
+    function editarCliente(id, nombre, apellido, cedula, telefono, correo, direccion) {
+        cargarDatosEdicion(id, nombre, apellido, cedula, telefono, correo, direccion);
+    }
+    
+    // Función para cargar datos en el formulario de edición
+    function cargarDatosEdicion(id, nombre, apellido, cedula, telefono, correo, direccion) {
+        // Limpiar formulario primero
+        resetearFormulario();
+        
+        // Cargar datos
+        document.getElementById('clienteId').value = id;
+        document.getElementById('nombre').value = nombre;
+        document.getElementById('apellido').value = apellido;
+        document.getElementById('cedulaRuc').value = cedula;
+        document.getElementById('telefono').value = telefono;
+        document.getElementById('correo').value = correo;
+        document.getElementById('direccion').value = direccion;
+        
+        // Cambiar título y botón
+        document.getElementById('modalTitulo').innerHTML = '<i class="fas fa-edit me-1"></i> Editar Cliente';
+        document.getElementById('btnSubmit').innerHTML = '<i class="fas fa-save me-1"></i> Guardar Cambios';
+        
+        // Mostrar modal
+        modalCliente.show();
+    }
+    
+    // Función para resetear el formulario
+    function resetearFormulario() {
+        document.getElementById('clienteForm').reset();
+        document.getElementById('clienteId').value = '';
+    }
+    
+    // Auto-focus en el campo de nombre al abrir el modal
+    document.getElementById('clienteModal').addEventListener('shown.bs.modal', function () {
+        document.getElementById('nombre').focus();
+    });
+    
+    // Cuando se cierra el modal, resetear si no es edición
+    document.getElementById('clienteModal').addEventListener('hidden.bs.modal', function () {
+        {% if not es_edicion %}
+        resetearFormulario();
+        {% endif %}
+    });
+    
+    // Validar formulario antes de enviar
+    document.getElementById('clienteForm').addEventListener('submit', function(e) {
+        const nombre = this.querySelector('[name="nombre"]').value.trim();
+        const cedula = this.querySelector('[name="cedula_ruc"]').value.trim();
+        
+        if (!nombre) {
+            e.preventDefault();
+            alert('El campo Nombre es obligatorio');
+            this.querySelector('[name="nombre"]').focus();
+            return false;
+        }
+        
+        if (!cedula) {
+            e.preventDefault();
+            alert('El campo Cédula/RUC es obligatorio');
+            this.querySelector('[name="cedula_ruc"]').focus();
+            return false;
+        }
+        
+        // Validar formato de cédula (opcional)
+        if (!/^\d+$/.test(cedula)) {
+            if (!confirm('La cédula/RUC debe contener solo números. ¿Desea continuar?')) {
+                e.preventDefault();
+                return false;
+            }
+        }
+        
+        return true;
+    });
+    
+    // Formatear número de teléfono mientras se escribe
+    document.getElementById('telefono').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 10) value = value.substr(0, 10);
+        e.target.value = value;
+    });
+    
+    // Formatear cédula/RUC mientras se escribe
+    document.getElementById('cedulaRuc').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        e.target.value = value;
+    });
+</script>
+{% endblock %}

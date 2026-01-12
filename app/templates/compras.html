@@ -1,0 +1,376 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Header del contenido -->
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-shopping-bag me-2"></i> Gestión de Compras</h1>
+            <p class="text-muted mb-0">Registra nuevas compras y consulta el historial</p>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- Panel izquierdo: Formulario de compra -->
+    <div class="col-lg-8 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i> Nueva Compra</h5>
+            </div>
+            <div class="card-body">
+                <!-- Formulario principal de compra - AHORA TODO ESTÁ EN UN SOLO FORMULARIO -->
+                <form method="POST" id="compraForm">
+                    <!-- Información del proveedor -->
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Proveedor *</label>
+                            <select class="form-control" name="proveedor_id" id="proveedorId" required>
+                                <option value="">Seleccione un proveedor</option>
+                                {% for proveedor in proveedores %}
+                                <option value="{{ proveedor[0] }}">{{ proveedor[1] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <a href="{{ url_for('proveedores') }}" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-plus me-1"></i> Nuevo Proveedor
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Formulario para agregar productos - AHORA ES PARTE DEL MISMO FORM -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="fas fa-box me-2"></i> Agregar Productos a la Compra</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-5">
+                                    <label class="form-label">Producto *</label>
+                                    <select class="form-control" name="producto_id_compra" id="productoSelectCompra" required>
+                                        <option value="">Seleccione producto</option>
+                                        {% for producto in productos %}
+                                        <option value="{{ producto[0] }}" data-precio="{{ producto[2] }}">
+                                            {{ producto[1] }} (Precio compra: ${{ producto[2] }})
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Cantidad *</label>
+                                    <input type="number" class="form-control" name="cantidad_compra" id="cantidadInputCompra" 
+                                           min="1" value="1" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Precio Unitario *</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
+                                        <input type="number" class="form-control" name="precio_unitario_compra" 
+                                               id="precioInputCompra" step="0.01" min="0.01" required>
+                                    </div>
+                                    <small class="form-text text-muted">Precio de compra al proveedor</small>
+                                </div>
+                                <div class="col-md-1 d-flex align-items-end">
+                                    <button type="submit" name="agregar_producto_compra" class="btn btn-success w-100">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detalle de la compra -->
+                    <div class="mb-4">
+                        <h6 class="mb-3"><i class="fas fa-list me-2"></i> Detalle de la Compra</h6>
+                        {% if detalles_compra %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover" id="tablaDetalleCompra">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="text-center">Cantidad</th>
+                                        <th class="text-end">Precio Unit.</th>
+                                        <th class="text-end">Subtotal</th>
+                                        <th class="text-center">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cuerpoTablaCompra">
+                                    {% for detalle in detalles_compra %}
+                                    <tr>
+                                        <td>{{ detalle.nombre }}</td>
+                                        <td class="text-center">{{ detalle.cantidad }}</td>
+                                        <td class="text-end">${{ "%.2f"|format(detalle.precio_unitario) }}</td>
+                                        <td class="text-end">${{ "%.2f"|format(detalle.subtotal) }}</td>
+                                        <td class="text-center">
+                                            <!-- Esto también es parte del mismo formulario -->
+                                            <input type="hidden" name="indice_producto_compra" value="{{ loop.index0 }}">
+                                            <button type="submit" name="quitar_producto_compra" class="btn btn-danger btn-sm" 
+                                                    onclick="return confirm('¿Quitar este producto de la compra?')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                                <tfoot class="table-secondary">
+                                    <tr>
+                                        <td colspan="3" class="text-end fw-bold">Total Compra:</td>
+                                        <td class="text-end fw-bold">${{ "%.2f"|format(total_compra) }}</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info text-center">
+                            <i class="fas fa-info-circle me-2"></i>
+                            No hay productos agregados a la compra
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Botones de acción -->
+                    <div class="d-flex justify-content-between">
+                        <button type="submit" name="limpiar_compra" class="btn btn-secondary" 
+                                onclick="return confirm('¿Está seguro de limpiar toda la compra? Se perderán todos los productos.')">
+                            <i class="fas fa-redo me-1"></i> Limpiar Todo
+                        </button>
+                        <button type="submit" name="registrar_compra" class="btn btn-primary" 
+                                {% if not detalles_compra %}disabled{% endif %}
+                                onclick="return confirmarCompra()">
+                            <i class="fas fa-check-circle me-1"></i> Registrar Compra
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel derecho: Historial reciente -->
+    <div class="col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i> Historial Reciente</h5>
+            </div>
+            <div class="card-body">
+                {% if historial_compras %}
+                <div class="list-group list-group-flush">
+                    {% for compra in historial_compras %}
+                    <div class="list-group-item border-0 py-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <h6 class="mb-1">Compra #{{ compra[0] }}</h6>
+                                <small class="text-muted">{{ compra[1] }}</small>
+                            </div>
+                            <span class="badge bg-success">${{ "%.2f"|format(compra[3]) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted">
+                                <i class="fas fa-truck me-1"></i>{{ compra[2] }}
+                            </small>
+                            <small class="text-muted">
+                                <i class="fas fa-box me-1"></i>{{ compra[5] }} items
+                            </small>
+                            <small class="text-muted">
+                                <i class="fas fa-circle me-1 text-{{ 'success' if compra[4] == 'RECIBIDO' else 'warning' }}"></i>{{ compra[4] }}
+                            </small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+                    <p class="text-muted mb-0">No hay compras registradas</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer bg-light">
+                <a href="#" class="btn btn-outline-info btn-sm w-100">
+                    <i class="fas fa-chart-bar me-1"></i> Ver Reporte de Compras
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Inicializar cuando se carga la página
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Compras cargado");
+        
+        // Configurar eventos del formulario
+        const productoSelectCompra = document.getElementById('productoSelectCompra');
+        const precioInputCompra = document.getElementById('precioInputCompra');
+        
+        productoSelectCompra.addEventListener('change', function() {
+            const option = this.options[this.selectedIndex];
+            const precio = option.getAttribute('data-precio');
+            
+            if (precio) {
+                precioInputCompra.value = precio;
+                precioInputCompra.focus();
+                precioInputCompra.select();
+            }
+        });
+        
+        // Auto-focus en proveedor
+        document.getElementById('proveedorId').focus();
+        
+        // Validar formulario cuando se agrega producto
+        const compraForm = document.getElementById('compraForm');
+        compraForm.addEventListener('submit', function(e) {
+            console.log("Formulario enviado, botón presionado:", e.submitter?.name);
+            
+            // Si es el botón de agregar producto
+            if (e.submitter && e.submitter.name === 'agregar_producto_compra') {
+                const productoId = document.getElementById('productoSelectCompra').value;
+                const cantidad = document.getElementById('cantidadInputCompra').value;
+                const precio = document.getElementById('precioInputCompra').value;
+                
+                if (!productoId) {
+                    e.preventDefault();
+                    alert('Seleccione un producto');
+                    document.getElementById('productoSelectCompra').focus();
+                    return false;
+                }
+                
+                if (!cantidad || parseInt(cantidad) <= 0) {
+                    e.preventDefault();
+                    alert('Ingrese una cantidad válida');
+                    document.getElementById('cantidadInputCompra').focus();
+                    return false;
+                }
+                
+                if (!precio || parseFloat(precio) <= 0) {
+                    e.preventDefault();
+                    alert('Ingrese un precio válido');
+                    document.getElementById('precioInputCompra').focus();
+                    return false;
+                }
+                
+                console.log("Agregando producto:", {productoId, cantidad, precio});
+            }
+            
+            // Si es el botón de registrar compra
+            if (e.submitter && e.submitter.name === 'registrar_compra') {
+                const proveedorId = document.getElementById('proveedorId').value;
+                const filas = document.querySelectorAll('#cuerpoTablaCompra tr');
+                
+                if (!proveedorId) {
+                    e.preventDefault();
+                    alert('Seleccione un proveedor');
+                    document.getElementById('proveedorId').focus();
+                    return false;
+                }
+                
+                if (filas.length === 0) {
+                    e.preventDefault();
+                    alert('Agregue al menos un producto a la compra');
+                    return false;
+                }
+                
+                console.log("Registrando compra:", {proveedorId, productos: filas.length});
+            }
+            
+            return true;
+        });
+        
+        // Habilitar/deshabilitar botón de registrar compra
+        const btnRegistrarCompra = document.querySelector('button[name="registrar_compra"]');
+        const checkCompraState = function() {
+            const proveedorId = document.getElementById('proveedorId').value;
+            const filas = document.querySelectorAll('#cuerpoTablaCompra tr');
+            
+            btnRegistrarCompra.disabled = !proveedorId || filas.length === 0;
+        };
+        
+        // Verificar estado inicial
+        checkCompraState();
+        
+        // Actualizar cuando cambie el proveedor
+        document.getElementById('proveedorId').addEventListener('change', checkCompraState);
+        
+        // Actualizar cuando cambien los productos en la tabla
+        const observer = new MutationObserver(checkCompraState);
+        observer.observe(document.getElementById('cuerpoTablaCompra'), { childList: true });
+    });
+    
+    // Función para confirmar compra antes de enviar
+    function confirmarCompra() {
+        const proveedorId = document.getElementById('proveedorId').value;
+        const proveedorNombre = document.getElementById('proveedorId').options[document.getElementById('proveedorId').selectedIndex].text;
+        const total = {{ total_compra }};
+        const filas = document.querySelectorAll('#cuerpoTablaCompra tr');
+        
+        if (!proveedorId) {
+            alert('Seleccione un proveedor');
+            document.getElementById('proveedorId').focus();
+            return false;
+        }
+        
+        if (filas.length === 0) {
+            alert('Agregue al menos un producto a la compra');
+            return false;
+        }
+        
+        return confirm(`¿Está seguro de registrar esta compra?\n\nProveedor: ${proveedorNombre}\nTotal: $${total.toFixed(2)}\nProductos: ${filas.length}\n\n⚠️ Esta acción aumentará el stock de los productos.`);
+    }
+    
+    // Atajos de teclado para compras
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+Shift+A para agregar producto a compra
+        if (e.ctrlKey && e.shiftKey && e.key === 'A') {
+            e.preventDefault();
+            const btnAgregar = document.querySelector('button[name="agregar_producto_compra"]');
+            if (btnAgregar) {
+                btnAgregar.click();
+            }
+        }
+        
+        // F3 para limpiar compra
+        if (e.key === 'F3') {
+            e.preventDefault();
+            const btnLimpiar = document.querySelector('button[name="limpiar_compra"]');
+            if (btnLimpiar) {
+                if (confirm('¿Limpiar toda la compra?')) {
+                    btnLimpiar.click();
+                }
+            }
+        }
+        
+        // F10 para registrar compra
+        if (e.key === 'F10') {
+            e.preventDefault();
+            const btnRegistrar = document.querySelector('button[name="registrar_compra"]');
+            if (btnRegistrar && !btnRegistrar.disabled) {
+                if (confirmarCompra()) {
+                    btnRegistrar.click();
+                }
+            }
+        }
+        
+        // Tab para navegar rápido
+        if (e.key === 'Tab' && e.target.id === 'precioInputCompra' && !e.shiftKey) {
+            e.preventDefault();
+            const btnAgregar = document.querySelector('button[name="agregar_producto_compra"]');
+            if (btnAgregar) {
+                btnAgregar.focus();
+            }
+        }
+    });
+</script>
+{% endblock %}

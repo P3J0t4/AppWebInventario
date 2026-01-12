@@ -1,0 +1,463 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-chart-bar me-2"></i> Reportes y Análisis</h1>
+            <p class="text-muted mb-0">Genera reportes y analiza el rendimiento del negocio</p>
+        </div>
+       
+    </div>
+</div>
+
+<!-- Estadísticas rápidas -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Ventas del Mes</h6>
+                <h2 class="mb-0 text-primary">${{ "%.2f"|format(stats_ventas[0] or 0) }}</h2>
+                <small class="text-muted">{{ stats_ventas[1] or 0 }} ventas</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Compras del Mes</h6>
+                <h2 class="mb-0 text-warning">${{ "%.2f"|format(stats_compras[0] or 0) }}</h2>
+                <small class="text-muted">Inversión total</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Productos Bajo Stock</h6>
+                <h2 class="mb-0 text-danger">{{ stats_stock[0] or 0 }}</h2>
+                <small class="text-muted">Requieren atención</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Promedio de Venta</h6>
+                <h2 class="mb-0 text-success">${{ "%.2f"|format(stats_ventas[2] or 0) }}</h2>
+                <small class="text-muted">Por transacción</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros de reportes -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="card-title mb-3">
+            <i class="fas fa-filter me-2"></i> Generar Reporte
+        </h5>
+        <form method="GET" id="reporteForm">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Tipo de Reporte</label>
+                    <select class="form-control" name="tipo" id="tipoReporte" onchange="actualizarFiltros()">
+                        <option value="ventas" {% if tipo_reporte == 'ventas' %}selected{% endif %}>Ventas por Período</option>
+                        <option value="productos_mas_vendidos" {% if tipo_reporte == 'productos_mas_vendidos' %}selected{% endif %}>Productos Más Vendidos</option>
+                        <option value="clientes" {% if tipo_reporte == 'clientes' %}selected{% endif %}>Mejores Clientes</option>
+                        <option value="stock" {% if tipo_reporte == 'stock' %}selected{% endif %}>Reporte de Stock</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-3" id="filtroFechas">
+                    <label class="form-label">Fecha Inicio</label>
+                    <input type="date" class="form-control" name="fecha_inicio" 
+                           value="{{ fecha_inicio or datetime.now().strftime('%Y-%m-01') }}">
+                </div>
+                
+                <div class="col-md-3" id="filtroFechaFin">
+                    <label class="form-label">Fecha Fin</label>
+                    <input type="date" class="form-control" name="fecha_fin" 
+                           value="{{ fecha_fin or datetime.now().strftime('%Y-%m-%d') }}">
+                </div>
+                
+                
+                <a href="{{ url_for('exportar_reportes_pdf',
+                    tipo=tipo_reporte,
+                    fecha_inicio=fecha_inicio,
+                    fecha_fin=fecha_fin) }}"
+   class="btn btn-danger">
+   📄 Exportar PDF
+</a>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Resultados del reporte -->
+{% if datos_reporte is not none %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-table me-2 text-primary"></i>
+                Resultados del Reporte
+                <span class="badge bg-primary ms-2">{{ datos_reporte|length }} registros</span>
+            </h5>
+            
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="imprimirReporte()">
+                    <i class="fas fa-print me-1"></i> Imprimir
+                </button>
+                
+            </div>
+        </div>
+        
+        {% if datos_reporte %}
+        <div class="table-responsive">
+            <table class="table table-hover" id="tablaReporte">
+                <thead class="table-light">
+                    {% if tipo_reporte == 'ventas' %}
+                    <tr>
+                        <th>Fecha</th>
+                        <th class="text-center">Total Ventas</th>
+                        <th class="text-end">Monto Total</th>
+                        <th class="text-end">Promedio por Venta</th>
+                    </tr>
+                    {% elif tipo_reporte == 'productos_mas_vendidos' %}
+                    <tr>
+                        <th>Producto</th>
+                        <th class="text-center">Total Vendido</th>
+                        <th class="text-end">Monto Total</th>
+                        <th>Proveedor</th>
+                    </tr>
+                    {% elif tipo_reporte == 'clientes' %}
+                    <tr>
+                        <th>Cliente</th>
+                        <th class="text-center">Total Compras</th>
+                        <th class="text-end">Monto Total</th>
+                        <th>Última Compra</th>
+                    </tr>
+                    {% elif tipo_reporte == 'stock' %}
+                    <tr>
+                        <th>Producto</th>
+                        <th class="text-center">Stock Actual</th>
+                        <th class="text-end">Precio Compra</th>
+                        <th class="text-end">Precio Venta</th>
+                        <th class="text-end">Valor en Inventario</th>
+                    </tr>
+                    {% endif %}
+                </thead>
+                <tbody>
+                    {% for fila in datos_reporte %}
+                    <tr>
+                        {% if tipo_reporte == 'ventas' %}
+                        <td>{{ fila[0] }}</td>
+                        <td class="text-center">
+                            <span class="badge bg-info">{{ fila[1] }}</span>
+                        </td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(fila[2]) }}</td>
+                        <td class="text-end">${{ "%.2f"|format(fila[3]) }}</td>
+                        
+                        {% elif tipo_reporte == 'productos_mas_vendidos' %}
+                        <td><strong>{{ fila[0] }}</strong></td>
+                        <td class="text-center">
+                            <span class="badge bg-success">{{ fila[1] }} unidades</span>
+                        </td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(fila[2]) }}</td>
+                        <td>{{ fila[3] or 'N/A' }}</td>
+                        
+                        {% elif tipo_reporte == 'clientes' %}
+                        <td><strong>{{ fila[0] }}</strong></td>
+                        <td class="text-center">
+                            <span class="badge bg-primary">{{ fila[1] }}</span>
+                        </td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(fila[2]) }}</td>
+                        <td>{{ fila[3] }}</td>
+                        
+                        {% elif tipo_reporte == 'stock' %}
+                        <td><strong>{{ fila[0] }}</strong></td>
+                        <td class="text-center">
+                            <span class="badge {% if fila[1] <= 0 %}bg-danger{% elif fila[1] < 10 %}bg-warning{% else %}bg-success{% endif %}">
+                                {{ fila[1] }}
+                            </span>
+                        </td>
+                        <td class="text-end">${{ "%.2f"|format(fila[2]) }}</td>
+                        <td class="text-end">${{ "%.2f"|format(fila[3]) }}</td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(fila[4]) }}</td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if tipo_reporte == 'ventas' %}
+                <tfoot class="table-secondary">
+                    <tr>
+                        <td class="fw-bold">TOTAL</td>
+                        <td class="text-center fw-bold">{{ datos_reporte|sum(attribute=1) }}</td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(datos_reporte|sum(attribute=2)) }}</td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format((datos_reporte|sum(attribute=2))/(datos_reporte|sum(attribute=1))) if (datos_reporte|sum(attribute=1)) > 0 else 0 }}</td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+        
+        <!-- Gráfico (opcional) -->
+        <div class="mt-4" id="graficoContainer">
+            <h6 class="mb-3"><i class="fas fa-chart-pie me-2"></i> Vista Gráfica</h6>
+            <div class="bg-light rounded p-3 text-center">
+                <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                <p class="text-muted mb-0">
+                    {% if tipo_reporte == 'ventas' %}
+                    Gráfico de ventas por día disponible en versión premium
+                    {% elif tipo_reporte == 'productos_mas_vendidos' %}
+                    Gráfico de productos más vendidos disponible en versión premium
+                    {% else %}
+                    Visualización gráfica disponible en versión premium
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="fas fa-chart-line fa-4x text-muted"></i>
+            </div>
+            <h4 class="text-muted mb-3">No hay datos para mostrar</h4>
+            <p class="text-muted">No se encontraron registros con los filtros seleccionados</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Reportes predefinidos -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-bolt me-2"></i> Reportes Rápidos</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <a href="{{ url_for('reportes', tipo='ventas', fecha_inicio=datetime.now().strftime('%Y-%m-01'), fecha_fin=datetime.now().strftime('%Y-%m-%d')) }}" 
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-shopping-cart text-primary me-2"></i>
+                            Ventas del Mes Actual
+                        </div>
+                        <i class="fas fa-chevron-right text-muted"></i>
+                    </a>
+                    <a href="{{ url_for('reportes', tipo='productos_mas_vendidos') }}" 
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-star text-warning me-2"></i>
+                            Productos Más Vendidos
+                        </div>
+                        <i class="fas fa-chevron-right text-muted"></i>
+                    </a>
+                    <a href="{{ url_for('reportes', tipo='clientes') }}" 
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-crown text-success me-2"></i>
+                            Mejores Clientes
+                        </div>
+                        <i class="fas fa-chevron-right text-muted"></i>
+                    </a>
+                    <a href="{{ url_for('reportes', tipo='stock') }}" 
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-exclamation-triangle text-danger me-2"></i>
+                            Productos con Stock Bajo
+                        </div>
+                        <i class="fas fa-chevron-right text-muted"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-calendar-alt me-2"></i> Reportes por Fecha</h5>
+            </div>
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('reportes') }}">
+                    <div class="mb-3">
+                        <label class="form-label">Seleccionar Mes</label>
+                        <input type="month" class="form-control" name="mes" value="{{ mes }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Seleccionar Período</label>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="date" class="form-control" name="fecha_inicio" 
+                                       placeholder="Desde">
+                            </div>
+                            <div class="col-6">
+                                <input type="date" class="form-control" name="fecha_fin" 
+                                       placeholder="Hasta">
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" name="tipo" value="ventas">
+                    <button type="submit" class="btn btn-info w-100">
+                        <i class="fas fa-chart-bar me-1"></i> Generar Reporte Personalizado
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Inicializar cuando se carga la página
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Reportes cargado");
+        actualizarFiltros();
+        
+        // Configurar fecha mínima/máxima para filtros
+        const fechaHoy = new Date().toISOString().split('T')[0];
+        const primerDiaMes = new Date(new Date().getFullYear(), new Date().getMonth(), 2).toISOString().split('T')[0];
+        
+        document.querySelectorAll('input[type="date"]').forEach(input => {
+            if (!input.value) {
+                if (input.name === 'fecha_inicio') {
+                    input.value = primerDiaMes;
+                } else if (input.name === 'fecha_fin') {
+                    input.value = fechaHoy;
+                }
+            }
+        });
+        
+        // Verificar si hay datos para exportar
+        const tabla = document.getElementById('tablaReporte');
+        if (tabla) {
+            console.log("Tabla de reporte encontrada con", tabla.rows.length - 1, "filas");
+        }
+    });
+    
+    // Actualizar filtros según tipo de reporte
+    function actualizarFiltros() {
+        const tipoReporte = document.getElementById('tipoReporte').value;
+        const filtroFechas = document.getElementById('filtroFechas');
+        const filtroFechaFin = document.getElementById('filtroFechaFin');
+        
+        if (tipoReporte === 'ventas') {
+            filtroFechas.style.display = 'block';
+            filtroFechaFin.style.display = 'block';
+        } else {
+            filtroFechas.style.display = 'none';
+            filtroFechaFin.style.display = 'none';
+        }
+    }
+    
+    // Exportar reporte a PDF
+    function exportarReporte() {
+        const tipoReporte = document.getElementById('tipoReporte').value;
+        const nombreReporte = {
+            'ventas': 'Reporte_de_Ventas',
+            'productos_mas_vendidos': 'Productos_Mas_Vendidos',
+            'clientes': 'Mejores_Clientes',
+            'stock': 'Reporte_de_Stock'
+        }[tipoReporte] || 'Reporte';
+        
+        const fecha = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const nombreArchivo = `${nombreReporte}_${fecha}.pdf`;
+        
+        alert(`📄 El reporte se exportaría como: ${nombreArchivo}\n\nEsta funcionalidad requiere una librería de PDF en el servidor.`);
+        
+        // En una implementación real, aquí harías una petición al servidor
+        // window.open(`/exportar/pdf?tipo=${tipoReporte}&nombre=${nombreArchivo}`);
+    }
+    
+    // Exportar a Excel
+    function exportarExcel() {
+        const tipoReporte = document.getElementById('tipoReporte').value;
+        const fecha = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const nombreArchivo = `Reporte_${tipoReporte}_${fecha}.xlsx`;
+        
+        alert(`📊 El reporte se exportaría a Excel como: ${nombreArchivo}\n\nEsta funcionalidad requiere una librería de Excel en el servidor.`);
+        
+        // En una implementación real:
+        // window.open(`/exportar/excel?tipo=${tipoReporte}`);
+    }
+    
+    // Imprimir reporte
+    function imprimirReporte() {
+        window.print();
+    }
+    
+    // Validar formulario
+    document.getElementById('reporteForm').addEventListener('submit', function(e) {
+        const tipoReporte = document.getElementById('tipoReporte').value;
+        const fechaInicio = this.querySelector('[name="fecha_inicio"]');
+        const fechaFin = this.querySelector('[name="fecha_fin"]');
+        
+        if (tipoReporte === 'ventas') {
+            if (fechaInicio && fechaFin) {
+                const inicio = new Date(fechaInicio.value);
+                const fin = new Date(fechaFin.value);
+                
+                if (inicio > fin) {
+                    e.preventDefault();
+                    alert('❌ La fecha de inicio no puede ser mayor a la fecha de fin');
+                    fechaInicio.focus();
+                    return false;
+                }
+                
+                const diffTime = Math.abs(fin - inicio);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                
+                if (diffDays > 365) {
+                    if (!confirm(`⚠️ Estás solicitando un reporte de ${diffDays} días.\n¿Estás seguro de continuar?`)) {
+                        e.preventDefault();
+                        return false;
+                    }
+                }
+            }
+        }
+        
+        // Mostrar mensaje de carga
+        const btnSubmit = this.querySelector('button[type="submit"]');
+        const textoOriginal = btnSubmit.innerHTML;
+        btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Generando...';
+        btnSubmit.disabled = true;
+        
+        // Restaurar después de 3 segundos (por si hay error)
+        setTimeout(() => {
+            btnSubmit.innerHTML = textoOriginal;
+            btnSubmit.disabled = false;
+        }, 3000);
+        
+        return true;
+    });
+    
+    // Atajos de teclado
+    document.addEventListener('keydown', function(e) {
+        // F5 para refrescar reporte
+        if (e.key === 'F5') {
+            e.preventDefault();
+            document.getElementById('reporteForm').submit();
+        }
+        
+        // Ctrl+P para imprimir
+        if (e.ctrlKey && e.key === 'p') {
+            e.preventDefault();
+            imprimirReporte();
+        }
+        
+        // Ctrl+E para exportar
+        if (e.ctrlKey && e.key === 'e') {
+            e.preventDefault();
+            exportarExcel();
+        }
+    });
+</script>
+{% endblock %}

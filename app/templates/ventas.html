@@ -1,0 +1,441 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Header del contenido -->
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-shopping-cart me-2"></i> Gestión de Ventas</h1>
+            <p class="text-muted mb-0">Registra nuevas ventas y consulta el historial</p>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- Panel izquierdo: Formulario de venta -->
+    <div class="col-lg-8 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i> Nueva Venta</h5>
+            </div>
+            <div class="card-body">
+                <!-- Formulario principal de venta - TODO EN UN SOLO FORMULARIO -->
+                <form method="POST" id="ventaForm">
+                    <!-- Campos ocultos para detalles de venta -->
+                    <input type="hidden" name="detalles_json" id="detallesJson" value="">
+                    
+                    <!-- Información del cliente y método de pago -->
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Cliente *</label>
+                            <select class="form-control" name="cliente_id" id="clienteId" required>
+                                <option value="">Seleccione un cliente</option>
+                                {% for cliente in clientes %}
+                                <option value="{{ cliente[0] }}">{{ cliente[1] }} {{ cliente[2] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Método de Pago *</label>
+                            <select class="form-control" name="metodo_pago" id="metodoPago" required>
+                                <option value="">Seleccione método</option>
+                                {% for metodo in metodos_pago %}
+                                <option value="{{ metodo }}">{{ metodo }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Formulario para agregar productos - PARTE DEL MISMO FORM -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0"><i class="fas fa-box me-2"></i> Agregar Productos a la Venta</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-5">
+                                    <label class="form-label">Producto *</label>
+                                    <select class="form-control" name="producto_id" id="productoSelect" required>
+                                        <option value="">Seleccione producto</option>
+                                        {% for producto in productos %}
+                                        <option value="{{ producto[0] }}" 
+                                                data-precio="{{ producto[2] }}" 
+                                                data-stock="{{ producto[3] }}">
+                                            {{ producto[1] }} - ${{ producto[2] }} (Stock: {{ producto[3] }})
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                    <small id="stockInfo" class="form-text text-muted"></small>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Cantidad *</label>
+                                    <input type="number" class="form-control" name="cantidad" id="cantidadInput" 
+                                           min="1" value="1" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Precio Unitario *</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
+                                        <input type="number" class="form-control" name="precio_unitario" 
+                                               id="precioInput" step="0.01" min="0.01" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-1 d-flex align-items-end">
+                                    <button type="submit" name="agregar_producto" class="btn btn-success w-100">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detalle de la venta -->
+                    <div class="mb-4">
+                        <h6 class="mb-3"><i class="fas fa-list me-2"></i> Detalle de la Venta</h6>
+                        {% if detalles_venta %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover" id="tablaDetalle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="text-center">Cantidad</th>
+                                        <th class="text-end">Precio Unit.</th>
+                                        <th class="text-end">Subtotal</th>
+                                        <th class="text-center">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cuerpoTabla">
+                                    {% for detalle in detalles_venta %}
+                                    <tr>
+                                        <td>{{ detalle.nombre }}</td>
+                                        <td class="text-center">{{ detalle.cantidad }}</td>
+                                        <td class="text-end">${{ "%.2f"|format(detalle.precio_unitario) }}</td>
+                                        <td class="text-end">${{ "%.2f"|format(detalle.subtotal) }}</td>
+                                        <td class="text-center">
+                                            <!-- Esto también es parte del mismo formulario -->
+                                            <input type="hidden" name="indice_producto" value="{{ loop.index0 }}">
+                                            <button type="submit" name="quitar_producto" class="btn btn-danger btn-sm" 
+                                                    onclick="return confirm('¿Quitar este producto de la venta?')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                                <tfoot class="table-secondary">
+                                    <tr>
+                                        <td colspan="3" class="text-end fw-bold">Total Venta:</td>
+                                        <td class="text-end fw-bold">${{ "%.2f"|format(total_venta) }}</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info text-center">
+                            <i class="fas fa-info-circle me-2"></i>
+                            No hay productos agregados a la venta
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Botones de acción -->
+                    <div class="d-flex justify-content-between">
+                        <button type="submit" name="limpiar_venta" class="btn btn-secondary" 
+                                onclick="return confirm('¿Está seguro de limpiar toda la venta? Se perderán todos los productos.')">
+                            <i class="fas fa-redo me-1"></i> Limpiar Todo
+                        </button>
+                        <button type="submit" name="registrar_venta" class="btn btn-primary" 
+                                {% if not detalles_venta %}disabled{% endif %}
+                                onclick="return confirmarVenta()">
+                            <i class="fas fa-check-circle me-1"></i> Registrar Venta
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel derecho: Historial reciente -->
+    <div class="col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i> Historial Reciente</h5>
+            </div>
+            <div class="card-body">
+                {% if historial_ventas %}
+                <div class="list-group list-group-flush">
+                    {% for venta in historial_ventas %}
+                    <div class="list-group-item border-0 py-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <h6 class="mb-1">Venta #{{ venta[0] }}</h6>
+                                <small class="text-muted">{{ venta[1] }}</small>
+                            </div>
+                            <span class="badge bg-success">${{ "%.2f"|format(venta[3]) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted">
+                                <i class="fas fa-user me-1"></i>{{ venta[2] }}
+                            </small>
+                            <small class="text-muted">
+                                <i class="fas fa-box me-1"></i>{{ venta[5] }} items
+                            </small>
+                            <small class="text-muted">
+                                <i class="fas fa-credit-card me-1"></i>{{ venta[4] }}
+                            </small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                    <p class="text-muted mb-0">No hay ventas registradas</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer bg-light">
+                <a href="#" class="btn btn-outline-info btn-sm w-100">
+                    <i class="fas fa-chart-bar me-1"></i> Ver Reporte Completo
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Inicializar cuando se carga la página
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Ventas cargado");
+        
+        // Configurar eventos del formulario
+        const productoSelect = document.getElementById('productoSelect');
+        const precioInput = document.getElementById('precioInput');
+        const cantidadInput = document.getElementById('cantidadInput');
+        
+        // Actualizar precio cuando cambia el producto
+        productoSelect.addEventListener('change', function() {
+            const option = this.options[this.selectedIndex];
+            const precio = option.getAttribute('data-precio');
+            const stock = option.getAttribute('data-stock');
+            
+            if (precio) {
+                precioInput.value = precio;
+                precioInput.focus();
+                precioInput.select();
+            }
+            
+            if (stock) {
+                const stockInfo = document.getElementById('stockInfo');
+                stockInfo.textContent = `Stock disponible: ${stock} unidades`;
+                stockInfo.className = 'form-text ' + (stock > 0 ? 'text-success' : 'text-danger');
+                
+                // Actualizar cantidad máxima
+                cantidadInput.max = stock;
+                
+                if (parseInt(cantidadInput.value) > parseInt(stock)) {
+                    cantidadInput.value = Math.min(parseInt(cantidadInput.value), parseInt(stock));
+                }
+            }
+        });
+        
+        // Auto-focus en cliente
+        document.getElementById('clienteId').focus();
+        
+        // Validar cantidad contra stock
+        cantidadInput.addEventListener('change', function() {
+            const productoSelect = document.getElementById('productoSelect');
+            const stock = productoSelect.options[productoSelect.selectedIndex]?.getAttribute('data-stock');
+            
+            if (stock && parseInt(this.value) > parseInt(stock)) {
+                alert(`Stock insuficiente. Disponible: ${stock}`);
+                this.value = stock;
+                this.focus();
+            }
+        });
+        
+        // Validar formulario cuando se envía
+        const ventaForm = document.getElementById('ventaForm');
+        ventaForm.addEventListener('submit', function(e) {
+            console.log("Formulario enviado, botón presionado:", e.submitter?.name);
+            
+            // Si es el botón de agregar producto
+            if (e.submitter && e.submitter.name === 'agregar_producto') {
+                const productoId = document.getElementById('productoSelect').value;
+                const cantidad = document.getElementById('cantidadInput').value;
+                const precio = document.getElementById('precioInput').value;
+                
+                if (!productoId) {
+                    e.preventDefault();
+                    alert('Seleccione un producto');
+                    document.getElementById('productoSelect').focus();
+                    return false;
+                }
+                
+                if (!cantidad || parseInt(cantidad) <= 0) {
+                    e.preventDefault();
+                    alert('Ingrese una cantidad válida');
+                    document.getElementById('cantidadInput').focus();
+                    return false;
+                }
+                
+                if (!precio || parseFloat(precio) <= 0) {
+                    e.preventDefault();
+                    alert('Ingrese un precio válido');
+                    document.getElementById('precioInput').focus();
+                    return false;
+                }
+                
+                // Verificar stock
+                const productoSelect = document.getElementById('productoSelect');
+                const stock = productoSelect.options[productoSelect.selectedIndex]?.getAttribute('data-stock');
+                
+                if (stock && parseInt(cantidad) > parseInt(stock)) {
+                    e.preventDefault();
+                    alert(`Stock insuficiente. Disponible: ${stock} unidades`);
+                    document.getElementById('cantidadInput').focus();
+                    return false;
+                }
+                
+                console.log("Agregando producto:", {productoId, cantidad, precio});
+            }
+            
+            // Si es el botón de registrar venta
+            if (e.submitter && e.submitter.name === 'registrar_venta') {
+                const clienteId = document.getElementById('clienteId').value;
+                const metodoPago = document.getElementById('metodoPago').value;
+                const filas = document.querySelectorAll('#cuerpoTabla tr');
+                
+                if (!clienteId) {
+                    e.preventDefault();
+                    alert('Seleccione un cliente');
+                    document.getElementById('clienteId').focus();
+                    return false;
+                }
+                
+                if (!metodoPago) {
+                    e.preventDefault();
+                    alert('Seleccione un método de pago');
+                    document.getElementById('metodoPago').focus();
+                    return false;
+                }
+                
+                if (filas.length === 0) {
+                    e.preventDefault();
+                    alert('Agregue al menos un producto a la venta');
+                    return false;
+                }
+                
+                console.log("Registrando venta:", {clienteId, metodoPago, productos: filas.length});
+            }
+            
+            return true;
+        });
+        
+        // Habilitar/deshabilitar botón de registrar venta
+        const btnRegistrarVenta = document.querySelector('button[name="registrar_venta"]');
+        const checkVentaState = function() {
+            const clienteId = document.getElementById('clienteId').value;
+            const metodoPago = document.getElementById('metodoPago').value;
+            const filas = document.querySelectorAll('#cuerpoTabla tr');
+            
+            btnRegistrarVenta.disabled = !clienteId || !metodoPago || filas.length === 0;
+        };
+        
+        // Verificar estado inicial
+        checkVentaState();
+        
+        // Actualizar cuando cambien los campos
+        document.getElementById('clienteId').addEventListener('change', checkVentaState);
+        document.getElementById('metodoPago').addEventListener('change', checkVentaState);
+        
+        // Actualizar cuando cambien los productos en la tabla
+        const observer = new MutationObserver(checkVentaState);
+        observer.observe(document.getElementById('cuerpoTabla'), { childList: true });
+    });
+    
+    // Función para confirmar venta antes de enviar
+    function confirmarVenta() {
+        const clienteId = document.getElementById('clienteId').value;
+        const clienteNombre = document.getElementById('clienteId').options[document.getElementById('clienteId').selectedIndex].text;
+        const metodoPago = document.getElementById('metodoPago').value;
+        const total = {{ total_venta }};
+        const filas = document.querySelectorAll('#cuerpoTabla tr');
+        
+        if (!clienteId) {
+            alert('Seleccione un cliente');
+            document.getElementById('clienteId').focus();
+            return false;
+        }
+        
+        if (!metodoPago) {
+            alert('Seleccione un método de pago');
+            document.getElementById('metodoPago').focus();
+            return false;
+        }
+        
+        if (filas.length === 0) {
+            alert('Agregue al menos un producto a la venta');
+            return false;
+        }
+        
+        return confirm(`¿Está seguro de registrar esta venta?\n\nCliente: ${clienteNombre}\nMétodo de pago: ${metodoPago}\nTotal: $${total.toFixed(2)}\nProductos: ${filas.length}\n\n⚠️ Esta acción reducirá el stock de los productos.`);
+    }
+    
+    // Atajos de teclado para ventas
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+Shift+A para agregar producto a venta
+        if (e.ctrlKey && e.shiftKey && e.key === 'A') {
+            e.preventDefault();
+            const btnAgregar = document.querySelector('button[name="agregar_producto"]');
+            if (btnAgregar) {
+                btnAgregar.click();
+            }
+        }
+        
+        // F3 para limpiar venta
+        if (e.key === 'F3') {
+            e.preventDefault();
+            const btnLimpiar = document.querySelector('button[name="limpiar_venta"]');
+            if (btnLimpiar) {
+                if (confirm('¿Limpiar toda la venta?')) {
+                    btnLimpiar.click();
+                }
+            }
+        }
+        
+        // F10 para registrar venta
+        if (e.key === 'F10') {
+            e.preventDefault();
+            const btnRegistrar = document.querySelector('button[name="registrar_venta"]');
+            if (btnRegistrar && !btnRegistrar.disabled) {
+                if (confirmarVenta()) {
+                    btnRegistrar.click();
+                }
+            }
+        }
+        
+        // Tab para navegar rápido
+        if (e.key === 'Tab' && e.target.id === 'precioInput' && !e.shiftKey) {
+            e.preventDefault();
+            const btnAgregar = document.querySelector('button[name="agregar_producto"]');
+            if (btnAgregar) {
+                btnAgregar.focus();
+            }
+        }
+    });
+</script>
+{% endblock %}

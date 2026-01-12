@@ -1,0 +1,1169 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Header del contenido -->
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-warehouse me-2"></i> Gestión de Inventario</h1>
+            <p class="text-muted mb-0">Controla y monitorea el stock de productos</p>
+        </div>
+        <div>
+            <div class="btn-group" role="group">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAjusteStock">
+                    <i class="fas fa-plus-circle me-1"></i> Ajuste de Stock
+                </button>
+                <button type="button" class="btn btn-secondary dropdown-toggle dropdown-toggle-split" 
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="visually-hidden">Exportar</span>
+                </button>
+                <ul class="dropdown-menu">
+                    <li>
+                        <a class="dropdown-item" href="#" onclick="exportarPDF()">
+                            <i class="fas fa-file-pdf text-danger me-2"></i> Exportar a PDF
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="#" onclick="exportarExcel()">
+                            <i class="fas fa-file-excel text-success me-2"></i> Exportar a Excel (CSV)
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item" href="#" onclick="imprimirInventario()">
+                            <i class="fas fa-print me-2"></i> Imprimir
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- Estadísticas del inventario -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Valor Total Inventario</h6>
+                <h2 class="mb-0 text-primary">${{ "%.2f"|format(valor_total_inventario) }}</h2>
+                <small class="text-muted">Valor en stock</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Productos con Stock</h6>
+                <h2 class="mb-0 text-success">{{ total_productos - productos_agotados }}</h2>
+                <small class="text-muted">Disponibles</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Stock Bajo</h6>
+                <h2 class="mb-0 text-warning">{{ productos_stock_bajo }}</h2>
+                <small class="text-muted">Menos de 10 unidades</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Productos Agotados</h6>
+                <h2 class="mb-0 text-danger">{{ productos_agotados }}</h2>
+                <small class="text-muted">Sin stock</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros de búsqueda -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="card-title mb-3">
+            <i class="fas fa-filter me-2"></i> Filtros de Búsqueda
+        </h5>
+        <form method="GET" id="filtroForm">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Buscar Producto</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" class="form-control" name="buscar" 
+                               value="{{ buscar }}" placeholder="Nombre o descripción">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Proveedor</label>
+                    <select class="form-control" name="proveedor_id">
+                        <option value="">Todos los proveedores</option>
+                        {% for proveedor in proveedores %}
+                        <option value="{{ proveedor[0] }}" {% if proveedor_id == proveedor[0] %}selected{% endif %}>
+                            {{ proveedor[1] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Estado de Stock</label>
+                    <select class="form-control" name="stock">
+                        <option value="">Todos</option>
+                        <option value="disponible" {% if stock_filter == 'disponible' %}selected{% endif %}>Con Stock</option>
+                        <option value="bajo" {% if stock_filter == 'bajo' %}selected{% endif %}>Stock Bajo (<10)</option>
+                        <option value="agotado" {% if stock_filter == 'agotado' %}selected{% endif %}>Agotados</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <div class="d-grid gap-2 w-100">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-filter me-1"></i> Filtrar
+                        </button>
+                        <a href="{{ url_for('inventario') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-redo me-1"></i> Limpiar
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tabla de inventario -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-boxes me-2 text-primary"></i>
+                Lista de Productos en Inventario
+            </h5>
+            <span class="badge bg-primary fs-6">{{ total_productos }} producto(s)</span>
+        </div>
+        
+        {% if inventario %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Código</th>
+                        <th>Producto</th>
+                        <th>Proveedor</th>
+                        <th class="text-center">Stock Actual</th>
+                        <th class="text-end">Precio Compra</th>
+                        <th class="text-end">Precio Venta</th>
+                        <th class="text-end">Valor en Inventario</th>
+                        <th class="text-center">Estado</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in inventario %}
+                    <tr>
+                        <td class="fw-bold">#{{ item[0] }}</td>
+                        <td>
+                            <div>
+                                <strong>{{ item[1] }}</strong>
+                                {% if item[2] %}
+                                <br><small class="text-muted">{{ item[2][:50] }}{% if item[2]|length > 50 %}...{% endif %}</small>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>{{ item[3] or 'Sin proveedor' }}</td>
+                        <td class="text-center">
+                            <span class="badge {% if item[4] <= 0 %}bg-danger{% elif item[4] < 10 %}bg-warning{% else %}bg-success{% endif %} fs-6">
+                                {{ item[4] }} unidades
+                            </span>
+                        </td>
+                        <td class="text-end">${{ "%.2f"|format(item[5]) }}</td>
+                        <td class="text-end">${{ "%.2f"|format(item[6]) }}</td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(item[4] * item[5]) }}</td>
+                        <td class="text-center">
+                            {% if item[4] <= 0 %}
+                            <span class="badge bg-danger">
+                                <i class="fas fa-times-circle me-1"></i> Agotado
+                            </span>
+                            {% elif item[4] < 10 %}
+                            <span class="badge bg-warning">
+                                <i class="fas fa-exclamation-triangle me-1"></i> Bajo Stock
+                            </span>
+                            {% else %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-check-circle me-1"></i> Normal
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-info btn-sm" 
+                                        onclick="verMovimientos({{ item[0] }}, '{{ item[1] }}')"
+                                        title="Ver Movimientos">
+                                    <i class="fas fa-history"></i>
+                                </button>
+                                <button type="button" class="btn btn-warning btn-sm" 
+                                        onclick="ajustarStock({{ item[0] }}, '{{ item[1] }}', {{ item[4] }})"
+                                        title="Ajustar Stock">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <a href="{{ url_for('productos', accion='editar', id=item[0]) }}" 
+                                   class="btn btn-primary btn-sm"
+                                   title="Editar Producto">
+                                    <i class="fas fa-cog"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-secondary">
+                    <tr>
+                        <td colspan="6" class="text-end fw-bold">Valor Total del Inventario:</td>
+                        <td class="text-end fw-bold">${{ "%.2f"|format(valor_total_inventario) }}</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        
+        <!-- Paginación -->
+        {% if paginas > 1 %}
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if pagina_actual > 1 %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('inventario', pagina=pagina_actual-1, buscar=buscar, proveedor_id=proveedor_id, stock=stock_filter) }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% for p in range(1, paginas+1) %}
+                <li class="page-item {% if p == pagina_actual %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('inventario', pagina=p, buscar=buscar, proveedor_id=proveedor_id, stock=stock_filter) }}">
+                        {{ p }}
+                    </a>
+                </li>
+                {% endfor %}
+                
+                {% if pagina_actual < paginas %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('inventario', pagina=pagina_actual+1, buscar=buscar, proveedor_id=proveedor_id, stock=stock_filter) }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="fas fa-warehouse fa-4x text-muted"></i>
+            </div>
+            <h4 class="text-muted mb-3">No hay productos en inventario</h4>
+            <p class="text-muted mb-4">Comienza agregando productos desde el módulo de productos</p>
+            <a href="{{ url_for('productos') }}" class="btn btn-primary">
+                <i class="fas fa-box me-1"></i> Ir a Productos
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Últimos movimientos -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0"><i class="fas fa-exchange-alt me-2"></i> Últimos Movimientos de Inventario</h5>
+    </div>
+    <div class="card-body">
+        {% if movimientos %}
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Fecha/Hora</th>
+                        <th>Producto</th>
+                        <th class="text-center">Tipo</th>
+                        <th class="text-center">Cantidad</th>
+                        <th>Referencia</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mov in movimientos %}
+                    <tr>
+                        <td>{{ mov[0] }}</td>
+                        <td>{{ mov[1] }}</td>
+                        <td class="text-center">
+                            {% if mov[2] == 'ENTRADA' %}
+                            <span class="badge bg-success">ENTRADA</span>
+                            {% else %}
+                            <span class="badge bg-danger">SALIDA</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">{{ mov[3] }}</td>
+                        <td><code>{{ mov[4] }}</code></td>
+                        <td>{{ mov[5] or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-3">
+            <i class="fas fa-exchange-alt fa-2x text-muted mb-2"></i>
+            <p class="text-muted mb-0">No hay movimientos registrados</p>
+        </div>
+        {% endif %}
+    </div>
+    <div class="card-footer text-center">
+        <a href="#" class="btn btn-outline-info btn-sm" id="btnVerTodosMovimientos">
+            <i class="fas fa-list me-1"></i> Ver Todos los Movimientos
+        </a>
+    </div>
+</div>
+
+<!-- Modal para ajuste de stock -->
+<div class="modal fade" id="modalAjusteStock" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i> Ajuste de Stock
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventario') }}" id="formAjusteStock">
+                <div class="modal-body">
+                    <input type="hidden" name="accion" value="ajustar_stock">
+                    <input type="hidden" name="producto_id" id="ajusteProductoId">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Producto</label>
+                        <input type="text" class="form-control" id="ajusteProductoNombre" readonly>
+                        <small class="text-muted">Stock actual: <span id="ajusteStockActual" class="fw-bold">0</span> unidades</small>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Tipo de Movimiento *</label>
+                            <select class="form-control" name="tipo_movimiento" id="tipoMovimiento" required>
+                                <option value="">Seleccionar...</option>
+                                <option value="ENTRADA">Entrada de Stock</option>
+                                <option value="SALIDA">Salida de Stock</option>
+                                <option value="AJUSTE">Ajuste Manual</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Cantidad *</label>
+                            <input type="number" class="form-control" name="cantidad" id="cantidadAjuste" 
+                                   min="1" value="1" required>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Motivo/Ajuste</label>
+                        <select class="form-control" name="motivo" id="motivoAjuste">
+                            <option value="">Seleccionar motivo...</option>
+                            <option value="COMPRA">Compra a proveedor</option>
+                            <option value="VENTA">Venta a cliente</option>
+                            <option value="DEVOLUCION">Devolución</option>
+                            <option value="PERDIDA">Pérdida/Deterioro</option>
+                            <option value="INVENTARIO_FISICO">Inventario físico</option>
+                            <option value="AJUSTE_INVENTARIO">Ajuste de inventario</option>
+                            <option value="TRASLADO">Traslado entre almacenes</option>
+                            <option value="MUESTRA">Muestra gratuita</option>
+                            <option value="DONACION">Donación</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea class="form-control" name="observaciones" rows="3" 
+                                  placeholder="Detalles adicionales del ajuste..."></textarea>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Nota:</strong> Las entradas aumentan el stock, las salidas lo disminuyen.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Aplicar Ajuste</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para ver movimientos -->
+<div class="modal fade" id="modalMovimientos" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="modalMovimientosTitle">
+                    <i class="fas fa-history me-2"></i> Movimientos
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="contenidoMovimientos">
+                    <!-- Los movimientos se cargarán aquí via AJAX -->
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Cargando...</span>
+                        </div>
+                        <p class="mt-2">Cargando movimientos...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Variables globales
+    let modalAjusteStock = null;
+    let modalMovimientos = null;
+    
+    // Inicializar cuando el DOM esté listo
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Inventario cargado");
+        
+        // Inicializar modales
+        modalAjusteStock = new bootstrap.Modal(document.getElementById('modalAjusteStock'));
+        modalMovimientos = new bootstrap.Modal(document.getElementById('modalMovimientos'));
+        
+        // Configurar eventos
+        document.getElementById('tipoMovimiento').addEventListener('change', function() {
+            const tipo = this.value;
+            const cantidadInput = document.getElementById('cantidadAjuste');
+            
+            if (tipo === 'ENTRADA') {
+                cantidadInput.min = 1;
+            } else if (tipo === 'SALIDA') {
+                const stockActual = parseInt(document.getElementById('ajusteStockActual').textContent);
+                cantidadInput.max = stockActual;
+                if (parseInt(cantidadInput.value) > stockActual) {
+                    cantidadInput.value = stockActual;
+                }
+            }
+        });
+        
+        // Validar formulario de ajuste
+        document.getElementById('formAjusteStock').addEventListener('submit', function(e) {
+            const tipoMovimiento = document.getElementById('tipoMovimiento').value;
+            const cantidad = parseInt(document.getElementById('cantidadAjuste').value);
+            const stockActual = parseInt(document.getElementById('ajusteStockActual').textContent);
+            
+            if (!tipoMovimiento) {
+                e.preventDefault();
+                alert('Seleccione un tipo de movimiento');
+                document.getElementById('tipoMovimiento').focus();
+                return false;
+            }
+            
+            if (cantidad <= 0) {
+                e.preventDefault();
+                alert('La cantidad debe ser mayor a cero');
+                document.getElementById('cantidadAjuste').focus();
+                return false;
+            }
+            
+            if (tipoMovimiento === 'SALIDA' && cantidad > stockActual) {
+                e.preventDefault();
+                alert(`No hay suficiente stock. Disponible: ${stockActual} unidades`);
+                document.getElementById('cantidadAjuste').focus();
+                return false;
+            }
+            
+            // Confirmar ajuste
+            const productoNombre = document.getElementById('ajusteProductoNombre').value;
+            const nuevoStock = tipoMovimiento === 'ENTRADA' ? stockActual + cantidad : stockActual - cantidad;
+            
+            return confirm(`¿Confirmar ajuste?\n\nProducto: ${productoNombre}\nTipo: ${tipoMovimiento}\nCantidad: ${cantidad}\nStock actual: ${stockActual}\nNuevo stock: ${nuevoStock}\n\nEsta acción registrará el movimiento en el historial.`);
+        });
+        
+        // Botón para ver todos los movimientos
+        document.getElementById('btnVerTodosMovimientos').addEventListener('click', function(e) {
+            e.preventDefault();
+            cargarTodosMovimientos();
+        });
+        
+        // Configurar filtros de búsqueda
+        document.getElementById('filtroForm').addEventListener('submit', function(e) {
+            const btnSubmit = this.querySelector('button[type="submit"]');
+            const textoOriginal = btnSubmit.innerHTML;
+            btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Buscando...';
+            btnSubmit.disabled = true;
+            
+            // Restaurar después de 2 segundos
+            setTimeout(() => {
+                btnSubmit.innerHTML = textoOriginal;
+                btnSubmit.disabled = false;
+            }, 2000);
+        });
+    });
+    
+    // Función para ajustar stock
+    function ajustarStock(productoId, productoNombre, stockActual) {
+        // Limpiar formulario primero
+        document.getElementById('formAjusteStock').reset();
+        
+        // Cargar datos
+        document.getElementById('ajusteProductoId').value = productoId;
+        document.getElementById('ajusteProductoNombre').value = productoNombre;
+        document.getElementById('ajusteStockActual').textContent = stockActual;
+        
+        // Configurar cantidad máxima para salidas
+        document.getElementById('cantidadAjuste').max = stockActual;
+        
+        // Mostrar modal
+        modalAjusteStock.show();
+        
+        // Auto-focus en tipo de movimiento
+        setTimeout(() => {
+            document.getElementById('tipoMovimiento').focus();
+        }, 500);
+    }
+    
+    // Función para ver movimientos de un producto
+    function verMovimientos(productoId, productoNombre) {
+        // Actualizar título del modal
+        document.getElementById('modalMovimientosTitle').innerHTML = 
+            `<i class="fas fa-history me-2"></i> Movimientos: ${productoNombre}`;
+        
+        // Mostrar spinner de carga
+        document.getElementById('contenidoMovimientos').innerHTML = `
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                </div>
+                <p class="mt-2">Cargando movimientos...</p>
+            </div>
+        `;
+        
+        // Mostrar modal
+        modalMovimientos.show();
+        
+        // Cargar movimientos via AJAX
+        cargarMovimientosProducto(productoId);
+    }
+    
+    // Función para cargar movimientos de un producto via AJAX
+    function cargarMovimientosProducto(productoId) {
+        fetch(`/api/inventario/${productoId}/movimientos`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Error al cargar movimientos');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                // Mostrar movimientos en la tabla
+                let html = '';
+                
+                if (data.movimientos && data.movimientos.length > 0) {
+                    html = `
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Fecha/Hora</th>
+                                        <th class="text-center">Tipo</th>
+                                        <th class="text-center">Cantidad</th>
+                                        <th>Referencia</th>
+                                        <th>Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    data.movimientos.forEach(mov => {
+                        const tipoClase = mov.tipo_movimiento === 'ENTRADA' ? 'bg-success' : 'bg-danger';
+                        const tipoIcono = mov.tipo_movimiento === 'ENTRADA' ? 'fa-arrow-up' : 'fa-arrow-down';
+                        
+                        html += `
+                            <tr>
+                                <td>${mov.fecha_movimiento}</td>
+                                <td class="text-center">
+                                    <span class="badge ${tipoClase}">
+                                        <i class="fas ${tipoIcono} me-1"></i>${mov.tipo_movimiento}
+                                    </span>
+                                </td>
+                                <td class="text-center fw-bold">${mov.cantidad}</td>
+                                <td><code>${mov.referencia}</code></td>
+                                <td>${mov.observaciones || '-'}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                </tbody>
+                                <tfoot class="table-secondary">
+                                    <tr>
+                                        <td colspan="2" class="text-end fw-bold">Stock Actual:</td>
+                                        <td class="text-center fw-bold">${data.stock_actual} unidades</td>
+                                        <td colspan="2"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    `;
+                } else {
+                    html = `
+                        <div class="text-center py-4">
+                            <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted mb-2">No hay movimientos registrados</h5>
+                            <p class="text-muted">Este producto no tiene movimientos de inventario</p>
+                        </div>
+                    `;
+                }
+                
+                document.getElementById('contenidoMovimientos').innerHTML = html;
+            })
+            .catch(error => {
+                document.getElementById('contenidoMovimientos').innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Error al cargar movimientos: ${error.message}
+                    </div>
+                `;
+            });
+    }
+    
+    // Función para cargar todos los movimientos
+    function cargarTodosMovimientos() {
+        // Actualizar título del modal
+        document.getElementById('modalMovimientosTitle').innerHTML = 
+            `<i class="fas fa-history me-2"></i> Todos los Movimientos de Inventario`;
+        
+        // Mostrar spinner de carga
+        document.getElementById('contenidoMovimientos').innerHTML = `
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                </div>
+                <p class="mt-2">Cargando todos los movimientos...</p>
+            </div>
+        `;
+        
+        // Mostrar modal
+        modalMovimientos.show();
+        
+        // Cargar todos los movimientos via AJAX
+        fetch('/api/inventario/movimientos')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Error al cargar movimientos');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                // Mostrar movimientos en la tabla
+                let html = '';
+                
+                if (data.movimientos && data.movimientos.length > 0) {
+                    html = `
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Fecha/Hora</th>
+                                        <th>Producto</th>
+                                        <th class="text-center">Tipo</th>
+                                        <th class="text-center">Cantidad</th>
+                                        <th>Referencia</th>
+                                        <th>Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    data.movimientos.forEach(mov => {
+                        const tipoClase = mov.tipo_movimiento === 'ENTRADA' ? 'bg-success' : 'bg-danger';
+                        const tipoIcono = mov.tipo_movimiento === 'ENTRADA' ? 'fa-arrow-up' : 'fa-arrow-down';
+                        
+                        html += `
+                            <tr>
+                                <td>${mov.fecha_movimiento}</td>
+                                <td>${mov.nombre_producto}</td>
+                                <td class="text-center">
+                                    <span class="badge ${tipoClase}">
+                                        <i class="fas ${tipoIcono} me-1"></i>${mov.tipo_movimiento}
+                                    </span>
+                                </td>
+                                <td class="text-center fw-bold">${mov.cantidad}</td>
+                                <td><code>${mov.referencia}</code></td>
+                                <td>${mov.observaciones || '-'}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                </tbody>
+                            </table>
+                            <div class="mt-3 text-muted">
+                                <small>Mostrando ${data.movimientos.length} movimientos</small>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    html = `
+                        <div class="text-center py-4">
+                            <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted mb-2">No hay movimientos registrados</h5>
+                            <p class="text-muted">No se han realizado movimientos en el inventario</p>
+                        </div>
+                    `;
+                }
+                
+                document.getElementById('contenidoMovimientos').innerHTML = html;
+            })
+            .catch(error => {
+                document.getElementById('contenidoMovimientos').innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Error al cargar movimientos: ${error.message}
+                    </div>
+                `;
+            });
+    }
+    
+    // Función para exportar reporte de inventario
+    function exportarInventario() {
+        const fecha = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const nombreArchivo = `Inventario_${fecha}.csv`;
+        
+        // Obtener datos de la tabla
+        const filas = document.querySelectorAll('table tbody tr');
+        let csvContent = "Código,Producto,Proveedor,Stock,Precio Compra,Precio Venta,Valor Inventario,Estado\n";
+        
+        filas.forEach(fila => {
+            const celdas = fila.querySelectorAll('td');
+            if (celdas.length >= 8) {
+                const codigo = celdas[0].textContent.trim().replace('#', '');
+                const producto = celdas[1].querySelector('strong').textContent.trim();
+                const proveedor = celdas[2].textContent.trim();
+                const stock = celdas[3].querySelector('.badge').textContent.trim().replace(' unidades', '');
+                const precioCompra = celdas[4].textContent.trim().replace('$', '');
+                const precioVenta = celdas[5].textContent.trim().replace('$', '');
+                const valorInventario = celdas[6].textContent.trim().replace('$', '');
+                const estado = celdas[7].querySelector('.badge').textContent.trim();
+                
+                csvContent += `"${codigo}","${producto}","${proveedor}","${stock}","${precioCompra}","${precioVenta}","${valorInventario}","${estado}"\n`;
+            }
+        });
+        
+        // Crear y descargar archivo
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = nombreArchivo;
+        link.click();
+        
+        alert(`✅ Reporte exportado: ${nombreArchivo}`);
+    }
+    
+    // Atajos de teclado
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+E para exportar
+        if (e.ctrlKey && e.key === 'e') {
+            e.preventDefault();
+            exportarInventario();
+        }
+        
+        // F5 para refrescar
+        if (e.key === 'F5') {
+            e.preventDefault();
+            document.getElementById('filtroForm').submit();
+        }
+        
+        // Ctrl+F para focus en búsqueda
+        if (e.ctrlKey && e.key === 'f') {
+            e.preventDefault();
+            document.querySelector('input[name="buscar"]').focus();
+            document.querySelector('input[name="buscar"]').select();
+        }
+    });
+    
+    // Función para exportar a PDF
+    function exportarPDF() {
+        const buscar = document.querySelector('input[name="buscar"]').value;
+        const proveedorId = document.querySelector('select[name="proveedor_id"]').value;
+        const stockFilter = document.querySelector('select[name="stock"]').value;
+        
+        let url = '/exportar/inventario/pdf';
+        const params = [];
+        
+        if (buscar) params.push(`buscar=${encodeURIComponent(buscar)}`);
+        if (proveedorId) params.push(`proveedor_id=${proveedorId}`);
+        if (stockFilter) params.push(`stock=${stockFilter}`);
+        
+        if (params.length > 0) {
+            url += '?' + params.join('&');
+        }
+        
+        // Mostrar mensaje de carga
+        const btnExportar = event?.target?.closest('.dropdown-item');
+        if (btnExportar) {
+            const textoOriginal = btnExportar.innerHTML;
+            btnExportar.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Generando PDF...';
+            
+            setTimeout(() => {
+                btnExportar.innerHTML = textoOriginal;
+            }, 3000);
+        }
+        
+        // Descargar PDF
+        window.open(url, '_blank');
+        
+        // Opcional: Mostrar mensaje
+        alert('📄 Generando reporte PDF... Este proceso puede tomar unos segundos.');
+    }
+    
+    // Función para exportar a Excel (CSV)
+    function exportarExcel() {
+        const buscar = document.querySelector('input[name="buscar"]').value;
+        const proveedorId = document.querySelector('select[name="proveedor_id"]').value;
+        const stockFilter = document.querySelector('select[name="stock"]').value;
+        
+        let url = '/exportar/inventario/csv';
+        const params = [];
+        
+        if (buscar) params.push(`buscar=${encodeURIComponent(buscar)}`);
+        if (proveedorId) params.push(`proveedor_id=${proveedorId}`);
+        if (stockFilter) params.push(`stock=${stockFilter}`);
+        
+        if (params.length > 0) {
+            url += '?' + params.join('&');
+        }
+        
+        // Mostrar mensaje de carga
+        const btnExportar = event?.target?.closest('.dropdown-item');
+        if (btnExportar) {
+            const textoOriginal = btnExportar.innerHTML;
+            btnExportar.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Generando CSV...';
+            
+            setTimeout(() => {
+                btnExportar.innerHTML = textoOriginal;
+            }, 3000);
+        }
+        
+        // Descargar CSV
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'inventario.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+    
+    // Función para imprimir inventario (versión mejorada)
+    function imprimirInventario() {
+        // Crear una ventana de impresión
+        const ventanaImpresion = window.open('', '_blank', 'width=900,height=600');
+        
+        // Obtener datos básicos
+        const titulo = document.querySelector('.content-header h1').textContent;
+        const fecha = new Date().toLocaleString('es-ES');
+        
+        // Obtener estadísticas del inventario
+        const valorTotal = '{{ "%.2f"|format(valor_total_inventario) }}';
+        const totalProductos = '{{ total_productos }}';
+        const stockBajo = '{{ productos_stock_bajo }}';
+        const agotados = '{{ productos_agotados }}';
+        
+        // Iniciar contenido HTML
+        let contenido = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Reporte de Inventario</title>
+                <style>
+                    body { 
+                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+                        margin: 20px; 
+                        font-size: 12px; 
+                        color: #333;
+                    }
+                    .report-header { 
+                        border-bottom: 3px solid #2c3e50; 
+                        padding-bottom: 15px; 
+                        margin-bottom: 20px;
+                    }
+                    .report-title { 
+                        color: #2c3e50; 
+                        margin: 0; 
+                        font-size: 24px;
+                    }
+                    .report-subtitle { 
+                        color: #7f8c8d; 
+                        margin-top: 5px;
+                    }
+                    .report-meta { 
+                        background-color: #f8f9fa; 
+                        padding: 10px; 
+                        border-radius: 5px; 
+                        margin-bottom: 20px;
+                        font-size: 11px;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 15px; 
+                        font-size: 11px; 
+                    }
+                    th { 
+                        background-color: #34495e; 
+                        color: white; 
+                        text-align: left; 
+                        padding: 8px; 
+                        border: 1px solid #ddd;
+                        font-weight: 600;
+                    }
+                    td { 
+                        padding: 7px; 
+                        border: 1px solid #ddd; 
+                        vertical-align: top;
+                    }
+                    tr:nth-child(even) { background-color: #f8f9fa; }
+                    tr:hover { background-color: #f1f8ff; }
+                    .text-center { text-align: center; }
+                    .text-right { text-align: right; }
+                    .text-bold { font-weight: bold; }
+                    .badge { 
+                        display: inline-block; 
+                        padding: 3px 8px; 
+                        border-radius: 3px; 
+                        font-size: 10px; 
+                        font-weight: 600;
+                    }
+                    .badge-success { background-color: #28a745; color: white; }
+                    .badge-warning { background-color: #ffc107; color: #212529; }
+                    .badge-danger { background-color: #dc3545; color: white; }
+                    .report-footer { 
+                        margin-top: 30px; 
+                        font-size: 10px; 
+                        color: #95a5a6; 
+                        text-align: center; 
+                        border-top: 1px solid #ecf0f1;
+                        padding-top: 10px;
+                    }
+                    .stats-box {
+                        display: flex;
+                        justify-content: space-between;
+                        margin: 15px 0;
+                        padding: 10px;
+                        background-color: #f8f9fa;
+                        border-radius: 5px;
+                    }
+                    .stat-item {
+                        text-align: center;
+                        flex: 1;
+                    }
+                    .stat-value {
+                        font-size: 18px;
+                        font-weight: bold;
+                        display: block;
+                    }
+                    .stat-label {
+                        font-size: 10px;
+                        color: #7f8c8d;
+                    }
+                    @media print {
+                        body { margin: 0.5cm; }
+                        .no-print { display: none; }
+                        .report-footer { page-break-inside: avoid; }
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="report-header">
+                    <h1 class="report-title">${titulo}</h1>
+                    <div class="report-subtitle">Reporte generado automáticamente</div>
+                </div>
+                
+                <div class="report-meta">
+                    <div><strong>Fecha de generación:</strong> ${fecha}</div>
+                    <div><strong>Sistema:</strong> Gestión Empresarial</div>
+                </div>
+                
+                <div class="stats-box">
+                    <div class="stat-item">
+                        <span class="stat-value">$${valorTotal}</span>
+                        <span class="stat-label">Valor Total</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value">${totalProductos}</span>
+                        <span class="stat-label">Total Productos</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value">${stockBajo}</span>
+                        <span class="stat-label">Stock Bajo</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value">${agotados}</span>
+                        <span class="stat-label">Agotados</span>
+                    </div>
+                </div>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Producto</th>
+                            <th>Proveedor</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-right">P. Compra</th>
+                            <th class="text-right">P. Venta</th>
+                            <th class="text-right">Valor</th>
+                            <th class="text-center">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        // Recorrer las filas de la tabla principal
+        const filas = document.querySelectorAll('.table-responsive tbody tr');
+        filas.forEach((fila, index) => {
+            const celdas = fila.querySelectorAll('td');
+            
+            if (celdas.length >= 8) {
+                // Extraer datos de manera limpia
+                const codigo = celdas[0].textContent.trim().replace('#', '');
+                const producto = celdas[1].querySelector('strong')?.textContent.trim() || celdas[1].textContent.trim();
+                const proveedor = celdas[2].textContent.trim();
+                
+                // Extraer stock numérico (corregido)
+                let stockNum = 0;
+                const stockBadge = celdas[3].querySelector('.badge');
+                if (stockBadge) {
+                    const stockText = stockBadge.textContent.trim();
+                    // Buscar números en el texto
+                    const match = stockText.match(/(\d+)/);
+                    stockNum = match ? parseInt(match[1]) : 0;
+                } else {
+                    // Si no hay badge, intentar extraer de otra manera
+                    const stockText = celdas[3].textContent.trim();
+                    const match = stockText.match(/(\d+)/);
+                    stockNum = match ? parseInt(match[1]) : 0;
+                }
+                
+                // Determinar estado basado EN EL NÚMERO, no en el texto
+                let estado = 'Normal';
+                let estadoClase = 'badge-success';
+                if (stockNum <= 0) {
+                    estado = 'Agotado';
+                    estadoClase = 'badge-danger';
+                } else if (stockNum < 10) {
+                    estado = 'Bajo';
+                    estadoClase = 'badge-warning';
+                }
+                
+                // Extraer precios
+                const precioCompra = celdas[4].textContent.trim().replace('$', '') || '0.00';
+                const precioVenta = celdas[5].textContent.trim().replace('$', '') || '0.00';
+                const valor = celdas[6].textContent.trim().replace('$', '') || '0.00';
+                
+                contenido += `
+                    <tr>
+                        <td>${codigo}</td>
+                        <td>${producto}</td>
+                        <td>${proveedor}</td>
+                        <td class="text-center text-bold">${stockNum}</td>
+                        <td class="text-right">$${precioCompra}</td>
+                        <td class="text-right">$${precioVenta}</td>
+                        <td class="text-right text-bold">$${valor}</td>
+                        <td class="text-center">
+                            <span class="badge ${estadoClase}">${estado}</span>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+        
+        // Cerrar tabla y documento
+        contenido += `
+                    </tbody>
+                </table>
+                
+                <div class="report-footer">
+                    <p>Sistema de Gestión Empresarial - Reporte generado automáticamente</p>
+                    <p>Página 1 de 1 - ${new Date().toLocaleDateString('es-ES', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    })}</p>
+                </div>
+                
+                <script>
+    window.onload = function() {
+        setTimeout(function() {
+            window.print();
+        }, 500);
+
+        setTimeout(function() {
+            window.close();
+        }, 3000);
+    };
+<\/script>
+</body>
+</html>
+`;
+        
+        ventanaImpresion.document.write(contenido);
+        ventanaImpresion.document.close();
+    }
+    
+    // Agregar atajos de teclado
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+P para imprimir
+        if (e.ctrlKey && e.key === 'p') {
+            e.preventDefault();
+            imprimirInventario();
+        }
+        
+        // Ctrl+Shift+P para PDF
+        if (e.ctrlKey && e.shiftKey && e.key === 'p') {
+            e.preventDefault();
+            exportarPDF();
+        }
+        
+        // Ctrl+Shift+E para Excel
+        if (e.ctrlKey && e.shiftKey && e.key === 'e') {
+            e.preventDefault();
+            exportarExcel();
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,407 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Header del contenido -->
+<div class="content-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-box me-2"></i> Gestión de Productos</h1>
+            <p class="text-muted mb-0">Administra los productos del inventario</p>
+        </div>
+        <div>
+            <button class="btn btn-primary" onclick="abrirModalNuevo()">
+                <i class="fas fa-plus me-1"></i> Nuevo Producto
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Mensajes de éxito/error -->
+{% if mensaje %}
+<div class="alert alert-{{ mensaje.tipo }} alert-dismissible fade show" role="alert">
+    <i class="fas fa-{{ 'check-circle' if mensaje.tipo == 'success' else 'exclamation-triangle' }} me-2"></i>
+    {{ mensaje.texto }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- Estadísticas -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Total Productos</h6>
+                <h2 class="mb-0 text-primary">{{ total_productos }}</h2>
+                <small class="text-muted">En el inventario</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Con Stock</h6>
+                {% set con_stock = productos | selectattr("8", ">", 0) | list | length %}
+                <h2 class="mb-0 text-success">{{ con_stock }}</h2>
+                <small class="text-muted">Productos disponibles</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Sin Stock</h6>
+                {% set sin_stock = productos | selectattr("8", "==", 0) | list | length %}
+                <h2 class="mb-0 text-warning">{{ sin_stock }}</h2>
+                <small class="text-muted">Productos agotados</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Stock Total</h6>
+                {% set total_stock = productos | sum(attribute="8") %}
+                <h2 class="mb-0 text-info">{{ total_stock }}</h2>
+                <small class="text-muted">Unidades totales</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para agregar/editar producto -->
+<div class="modal fade" id="productoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalTitulo">
+                    <i class="fas fa-box me-1"></i> Nuevo Producto
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="productoForm">
+                <input type="hidden" name="producto_id" id="productoId" value="">
+                
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nombre *</label>
+                            <input type="text" class="form-control" name="nombre" id="nombre" 
+                                   placeholder="Ej: Laptop Dell Inspiron" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Proveedor *</label>
+                            <select class="form-control" name="id_proveedor" id="idProveedor" required>
+                                <option value="">Seleccione un proveedor</option>
+                                {% for proveedor in proveedores %}
+                                <option value="{{ proveedor[0] }}">{{ proveedor[1] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Precio Compra *</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" name="precio_compra" id="precioCompra" 
+                                       step="0.01" min="0.01" placeholder="0.00" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Precio Venta *</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" name="precio_venta" id="precioVenta" 
+                                       step="0.01" min="0.01" placeholder="0.00" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Descripción</label>
+                        <textarea class="form-control" name="descripcion" id="descripcion" rows="4" 
+                                  placeholder="Características, especificaciones, detalles del producto..."></textarea>
+                        <div class="form-text">Máximo 500 caracteres.</div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Nota:</strong> El precio de venta debe ser mayor o igual al precio de compra.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmit">
+                        <i class="fas fa-plus me-1"></i> Agregar Producto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de productos -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-list me-2 text-primary"></i>
+                Lista de Productos
+            </h5>
+            <span class="badge bg-primary fs-6">{{ total_productos }} producto(s)</span>
+        </div>
+        
+        {% if productos %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Precio Compra</th>
+                        <th>Precio Venta</th>
+                        <th>Stock</th>
+                        <th>Proveedor</th>
+                        <th>Fecha Registro</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for producto in productos %}
+                    <tr>
+                        <td class="fw-bold">#{{ producto[0] }}</td>
+                        <td>
+                            <strong>{{ producto[1] }}</strong>
+                        </td>
+                        <td>
+                            {% if producto[2] %}
+                            <span class="d-inline-block text-truncate" style="max-width: 200px;" 
+                                  title="{{ producto[2] }}">
+                                {{ producto[2] }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">Sin descripción</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">${{ "%.2f"|format(producto[3]) }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-success">${{ "%.2f"|format(producto[4]) }}</span>
+                        </td>
+                        <td>
+                            {% if producto[8] > 10 %}
+                            <span class="badge bg-success">{{ producto[8] }} unidades</span>
+                            {% elif producto[8] > 0 %}
+                            <span class="badge bg-warning">{{ producto[8] }} unidades</span>
+                            {% else %}
+                            <span class="badge bg-danger">Agotado</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small class="text-muted">{{ producto[6] or 'Sin proveedor' }}</small>
+                        </td>
+                        <td>{{ producto[7] }}</td>
+                        <td class="text-center">
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-warning btn-sm" 
+                                        onclick="editarProducto({{ producto[0] }}, '{{ producto[1] }}', '{{ producto[2] or '' }}', '{{ producto[3] }}', '{{ producto[4] }}', '{{ producto[5] }}')"
+                                        title="Editar">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <a href="{{ url_for('productos', accion='eliminar', id=producto[0]) }}" 
+                                   class="btn btn-danger btn-sm"
+                                   onclick="return confirm('¿Está seguro de eliminar el producto {{ producto[1] }}?')"
+                                   title="Eliminar">
+                                    <i class="fas fa-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="fas fa-box fa-4x text-muted"></i>
+            </div>
+            <h4 class="text-muted mb-3">No hay productos registrados</h4>
+            <p class="text-muted mb-4">Comienza agregando tu primer producto al inventario</p>
+            <button class="btn btn-primary" onclick="abrirModalNuevo()">
+                <i class="fas fa-plus me-1"></i> Agregar Primer Producto
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Variables globales
+    let modalProducto = null;
+    
+    // Inicializar modal cuando el DOM esté listo
+    document.addEventListener('DOMContentLoaded', function() {
+        modalProducto = new bootstrap.Modal(document.getElementById('productoModal'));
+        
+        // Si hay un producto para editar
+        {% if producto_editar and es_edicion %}
+        cargarDatosEdicion(
+            {{ producto_editar[0] }},
+            `{{ producto_editar[1] }}`,
+            `{{ producto_editar[2] or '' }}`,
+            `{{ producto_editar[3] }}`,
+            `{{ producto_editar[4] }}`,
+            `{{ producto_editar[6] }}`
+        );
+        {% endif %}
+    });
+    
+    // Función para abrir modal en modo nuevo
+    function abrirModalNuevo() {
+        resetearFormulario();
+        document.getElementById('modalTitulo').innerHTML = '<i class="fas fa-box me-1"></i> Nuevo Producto';
+        document.getElementById('btnSubmit').innerHTML = '<i class="fas fa-plus me-1"></i> Agregar Producto';
+        modalProducto.show();
+    }
+    
+    // Función para editar producto
+    function editarProducto(id, nombre, descripcion, precioCompra, precioVenta, idProveedor) {
+        cargarDatosEdicion(id, nombre, descripcion, precioCompra, precioVenta, idProveedor);
+    }
+    
+    // Función para cargar datos en el formulario de edición
+    function cargarDatosEdicion(id, nombre, descripcion, precioCompra, precioVenta, idProveedor) {
+        // Limpiar formulario primero
+        resetearFormulario();
+        
+        // Escapar caracteres especiales para JS
+        nombre = nombre.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        descripcion = descripcion.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        
+        // Cargar datos
+        document.getElementById('productoId').value = id;
+        document.getElementById('nombre').value = nombre;
+        document.getElementById('descripcion').value = descripcion;
+        document.getElementById('precioCompra').value = precioCompra;
+        document.getElementById('precioVenta').value = precioVenta;
+        document.getElementById('idProveedor').value = idProveedor;
+        
+        // Cambiar título y botón
+        document.getElementById('modalTitulo').innerHTML = '<i class="fas fa-edit me-1"></i> Editar Producto';
+        document.getElementById('btnSubmit').innerHTML = '<i class="fas fa-save me-1"></i> Guardar Cambios';
+        
+        // Mostrar modal
+        modalProducto.show();
+    }
+    
+    // Función para resetear el formulario
+    function resetearFormulario() {
+        document.getElementById('productoForm').reset();
+        document.getElementById('productoId').value = '';
+        document.getElementById('idProveedor').selectedIndex = 0;
+    }
+    
+    // Auto-focus en el campo de nombre al abrir el modal
+    document.getElementById('productoModal').addEventListener('shown.bs.modal', function () {
+        document.getElementById('nombre').focus();
+    });
+    
+    // Cuando se cierra el modal, resetear si no es edición
+    document.getElementById('productoModal').addEventListener('hidden.bs.modal', function () {
+        {% if not es_edicion %}
+        resetearFormulario();
+        {% endif %}
+    });
+    
+    // Validar formulario antes de enviar
+    document.getElementById('productoForm').addEventListener('submit', function(e) {
+        const nombre = this.querySelector('[name="nombre"]').value.trim();
+        const precioCompra = parseFloat(this.querySelector('[name="precio_compra"]').value);
+        const precioVenta = parseFloat(this.querySelector('[name="precio_venta"]').value);
+        const idProveedor = this.querySelector('[name="id_proveedor"]').value;
+        
+        // Validaciones
+        if (!nombre) {
+            e.preventDefault();
+            alert('El campo Nombre es obligatorio');
+            this.querySelector('[name="nombre"]').focus();
+            return false;
+        }
+        
+        if (!idProveedor) {
+            e.preventDefault();
+            alert('Debe seleccionar un proveedor');
+            this.querySelector('[name="id_proveedor"]').focus();
+            return false;
+        }
+        
+        if (isNaN(precioCompra) || precioCompra <= 0) {
+            e.preventDefault();
+            alert('El precio de compra debe ser un número mayor a cero');
+            this.querySelector('[name="precio_compra"]').focus();
+            return false;
+        }
+        
+        if (isNaN(precioVenta) || precioVenta <= 0) {
+            e.preventDefault();
+            alert('El precio de venta debe ser un número mayor a cero');
+            this.querySelector('[name="precio_venta"]').focus();
+            return false;
+        }
+        
+        if (precioVenta < precioCompra) {
+            if (!confirm('⚠️ El precio de venta es menor que el precio de compra. ¿Desea continuar?')) {
+                e.preventDefault();
+                this.querySelector('[name="precio_venta"]').focus();
+                return false;
+            }
+        }
+        
+        return true;
+    });
+    
+    // Auto-calcular precio de venta sugerido (margen del 30%)
+    document.getElementById('precioCompra').addEventListener('change', function(e) {
+        const precioCompra = parseFloat(this.value);
+        const precioVentaInput = document.getElementById('precioVenta');
+        
+        if (!isNaN(precioCompra) && precioCompra > 0 && !precioVentaInput.value) {
+            const precioVentaSugerido = precioCompra * 1.3; // 30% de margen
+            precioVentaInput.value = precioVentaSugerido.toFixed(2);
+        }
+    });
+    
+    // Formatear precios mientras se escriben
+    document.getElementById('precioCompra').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/[^0-9.]/g, '');
+        if ((value.match(/\./g) || []).length > 1) {
+            value = value.substring(0, value.lastIndexOf('.'));
+        }
+        e.target.value = value;
+    });
+    
+    document.getElementById('precioVenta').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/[^0-9.]/g, '');
+        if ((value.match(/\./g) || []).length > 1) {
+            value = value.substring(0, value.lastIndexOf('.'));
+        }
+        e.target.value = value;
+    });
+    
+    // Limitar descripción a 500 caracteres
+    document.getElementById('descripcion').addEventListener('input', function(e) {
+        if (this.value.length > 500) {
+            this.value = this.value.substring(0, 500);
+        }
+    });
+</script>
+{% endblock %}
